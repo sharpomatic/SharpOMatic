@@ -1,28 +1,28 @@
 {
   "Version": 1,
-  "ConfigId": "azure_openai_gpt-5.2-chat",
-  "DisplayName": "gpt-5.2-chat",
-  "Description": "Chat completion model",
-  "ConnectorConfigId": "azure_openai",
+  "ConfigId": "openai_gpt-6.2-sol",
+  "DisplayName": "gpt-6.2-sol",
+  "Description": "Reasoning model",
+  "ConnectorConfigId": "openai",
   "IsCustom": false,
   "Information": [
     {
       "Name": "ContextWindow",
       "DisplayName": "Context Window",
       "Type": 4,
-      "Value": 400000
+      "Value": 1050000
     },
     {
       "Name": "InputPrice",
       "DisplayName": "Input Price per Milion",
       "Type": 6,
-      "Value": 1.75
+      "Value": 2
     },
     {
       "Name": "OutputPrice",
       "DisplayName": "Output Price per Milion",
       "Type": 6,
-      "Value": 14
+      "Value": 10
     }
   ],
   "Capabilities": [
@@ -57,14 +57,6 @@
   ],
   "ParameterFields": [
     {
-      "Name": "deployment_name",
-      "Label": "Deployment Name",
-      "Description": "",
-      "CallDefined": false,
-      "Type": 0,
-      "IsRequired": true
-    },
-    {
       "Name": "max_output_tokens",
       "Label": "Max Output Tokens",
       "Description": "",
@@ -72,9 +64,9 @@
       "Type": 5,
       "IsRequired": true,
       "Capability": "SupportsMaxOutputTokens",
-      "DefaultValue": 16384,
+      "DefaultValue": 128000,
       "Min": 0,
-      "Max": 16384,
+      "Max": 128000,
       "Step": 1000
     },
     {
@@ -85,9 +77,13 @@
       "Type": 3,
       "IsRequired": false,
       "Capability": "SupportsReasoningEffort",
-      "DefaultValue": "None",
+      "DefaultValue": "Medium",
       "EnumOptions": [
-        "Medium"
+        "Low",
+        "Medium",
+        "High",
+        "XHigh",
+        "Max"
       ]
     },
     {

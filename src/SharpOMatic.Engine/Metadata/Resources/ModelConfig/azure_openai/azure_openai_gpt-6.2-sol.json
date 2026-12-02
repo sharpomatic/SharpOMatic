@@ -1,22 +1,22 @@
 {
   "Version": 1,
-  "ConfigId": "openai_gpt-5-codex",
-  "DisplayName": "gpt-5-codex",
-  "Description": "Coding model",
-  "ConnectorConfigId": "openai",
+  "ConfigId": "azure_openai_gpt-6.2-sol",
+  "DisplayName": "gpt-6.2-sol",
+  "Description": "Reasoning model",
+  "ConnectorConfigId": "azure_openai",
   "IsCustom": false,
   "Information": [
     {
       "Name": "ContextWindow",
       "DisplayName": "Context Window",
       "Type": 4,
-      "Value": 400000
+      "Value": 1050000
     },
     {
       "Name": "InputPrice",
       "DisplayName": "Input Price per Milion",
       "Type": 6,
-      "Value": 1.25
+      "Value": 2
     },
     {
       "Name": "OutputPrice",
@@ -57,6 +57,14 @@
   ],
   "ParameterFields": [
     {
+      "Name": "deployment_name",
+      "Label": "Deployment Name",
+      "Description": "",
+      "CallDefined": false,
+      "Type": 0,
+      "IsRequired": true
+    },
+    {
       "Name": "max_output_tokens",
       "Label": "Max Output Tokens",
       "Description": "",
@@ -77,11 +85,13 @@
       "Type": 3,
       "IsRequired": false,
       "Capability": "SupportsReasoningEffort",
-      "DefaultValue": "None",
+      "DefaultValue": "Medium",
       "EnumOptions": [
         "Low",
         "Medium",
-        "High"
+        "High",
+        "XHigh",
+        "Max"
       ]
     },
     {

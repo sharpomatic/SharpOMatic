@@ -1,28 +1,28 @@
 {
   "Version": 1,
-  "ConfigId": "openai_gpt-5-nano",
-  "DisplayName": "gpt-5-nano",
+  "ConfigId": "anthropic_claude-fable-5-2",
+  "DisplayName": "claude-fable-5-2",
   "Description": "Reasoning model",
-  "ConnectorConfigId": "openai",
+  "ConnectorConfigId": "anthropic",
   "IsCustom": false,
   "Information": [
     {
       "Name": "ContextWindow",
       "DisplayName": "Context Window",
       "Type": 4,
-      "Value": 400000
+      "Value": 1000000
     },
     {
       "Name": "InputPrice",
       "DisplayName": "Input Price per Milion",
       "Type": 6,
-      "Value": 0.05
+      "Value": 8
     },
     {
       "Name": "OutputPrice",
       "DisplayName": "Output Price per Milion",
       "Type": 6,
-      "Value": 0.4
+      "Value": 40
     }
   ],
   "Capabilities": [
@@ -70,19 +70,20 @@
       "Step": 1000
     },
     {
-      "Name": "reasoning_effort",
-      "Label": "Reasoning Effort",
+      "Name": "effort_level",
+      "Label": "Effort Level",
       "Description": "",
       "CallDefined": true,
       "Type": 3,
       "IsRequired": false,
       "Capability": "SupportsReasoningEffort",
-      "DefaultValue": "None",
+      "DefaultValue": "High",
       "EnumOptions": [
-        "Minimal",
         "Low",
         "Medium",
-        "High"
+        "High",
+        "XHigh",
+        "Max"
       ]
     },
     {
