@@ -44,6 +44,7 @@ You can provide the following values:
 ### Azure OpenAI
 
 This allows requests to Azure-hosted models that support the OpenAI protocol.
+SharpOMatic calls the resource's OpenAI-compatible `/openai/v1/` route through the OpenAI SDK, so enter the resource endpoint, for example `https://my-resource.openai.azure.com/`.
 Azure access is provided with two authentication modes.
 Azure model calls are scoped to the deployment name configured on the selected model, so this value must match the Azure deployment name rather than just the underlying model family name.
 

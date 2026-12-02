@@ -322,7 +322,7 @@ public (ResponsesClient client, string modelName)? AzureOpenAIOverride(
     Dictionary<string, string?> connectionFields,
     ModelClientSettings settings)
 {
-    var options = new AzureOpenAIClientOptions
+    var options = new OpenAIClientOptions
     {
         NetworkTimeout = settings.Timeout,
         RetryPolicy = new ClientRetryPolicy(maxRetries: 0),
