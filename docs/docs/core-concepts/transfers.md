@@ -13,6 +13,7 @@ It is recommended to store important data in a source control system for change 
 ## Export
 
 Exports are generated from the editor Transfer page.
+Nothing is selected by default, so choose **All** or **Custom** for each type of item you want to include; the Export button stays disabled until something is selected.
 You can select all items or choose specific workflows, evaluations, connectors, models, and library assets.
 The workflow, connector, model, evaluation, and asset selection tables can be sorted by created or modified date.
 The export is a zip package with one JSON file for each exported item.

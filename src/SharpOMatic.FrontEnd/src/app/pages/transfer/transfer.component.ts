@@ -85,11 +85,11 @@ export class TransferComponent implements OnInit {
   public assetsFilteredTotal = 0;
   public readonly exportPageSize = 50;
 
-  public workflowsMode: SelectionMode = 'all';
-  public connectorsMode: SelectionMode = 'all';
-  public modelsMode: SelectionMode = 'all';
-  public evaluationsMode: SelectionMode = 'all';
-  public assetsMode: SelectionMode = 'all';
+  public workflowsMode: SelectionMode = 'none';
+  public connectorsMode: SelectionMode = 'none';
+  public modelsMode: SelectionMode = 'none';
+  public evaluationsMode: SelectionMode = 'none';
+  public assetsMode: SelectionMode = 'none';
   public workflowsPage = 1;
   public connectorsPage = 1;
   public modelsPage = 1;
