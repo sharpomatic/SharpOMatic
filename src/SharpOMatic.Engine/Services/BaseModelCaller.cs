@@ -20,6 +20,15 @@ public abstract class BaseModelCaller : IModelCaller
 
     public virtual ModelRetryDecision? ModelRetryOverride(ModelRetryDecisionContext context) => null;
 
+    internal static async Task<ModelClientSettings> ResolveClientSettingsAsync(IRepositoryService repository, ModelCallNodeEntity node)
+    {
+        var timeoutSeconds = node.TimeoutSeconds ?? (await repository.GetSetting(ModelClientSettings.TimeoutSettingName))?.ValueInteger ?? ModelClientSettings.DefaultTimeoutSeconds;
+        if (timeoutSeconds <= 0)
+            throw new SharpOMaticException("Model call timeout must be greater than zero seconds.");
+
+        return new ModelClientSettings(TimeSpan.FromSeconds(timeoutSeconds));
+    }
+
     protected virtual async Task<ModelCallResult> CallAgent(AIAgent agent, List<ChatMessage> chat, ChatOptions? chatOptions, bool jsonOutput, ModelCallNodeEntity node)
     {
         AgentResponse response;

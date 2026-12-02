@@ -11,24 +11,34 @@ public sealed class ModelCallRetryUnitTests
     [InlineData(ModelFallbackFailureCategory.Authentication, false)]
     [InlineData(ModelFallbackFailureCategory.Configuration, false)]
     [InlineData(ModelFallbackFailureCategory.Cancellation, false)]
-    public void Default_policy_retries_only_transient_categories(ModelFallbackFailureCategory category, bool expectedRetry)
+    public void Policy_retries_only_transient_categories(ModelFallbackFailureCategory category, bool expectedRetry)
     {
         var failure = new ModelFallbackFailure(category, StatusCode: null, RetryAfter: null, IsTransient: expectedRetry);
 
-        (var decision, _) = ModelRetryPolicy.Decide(failure, tryNumber: 1, new ModelRetryOptions());
+        (var decision, _) = ModelRetryPolicy.Decide(failure, tryNumber: 1, new ModelRetryOptions { MaxTries = 3 });
 
         Assert.Equal(expectedRetry, decision.ShouldRetry);
     }
 
     [Fact]
-    public void Default_policy_allows_two_retries_then_stops()
+    public void Three_tries_allow_two_retries_then_stop()
     {
         var failure = new ModelFallbackFailure(ModelFallbackFailureCategory.ProviderUnavailable, 503, RetryAfter: null, IsTransient: true);
-        var options = new ModelRetryOptions();
+        var options = new ModelRetryOptions { MaxTries = 3 };
 
         Assert.True(ModelRetryPolicy.Decide(failure, 1, options).Decision.ShouldRetry);
         Assert.True(ModelRetryPolicy.Decide(failure, 2, options).Decision.ShouldRetry);
         Assert.False(ModelRetryPolicy.Decide(failure, 3, options).Decision.ShouldRetry);
+    }
+
+    [Fact]
+    public void Default_options_try_each_model_once()
+    {
+        var failure = new ModelFallbackFailure(ModelFallbackFailureCategory.ProviderUnavailable, 503, RetryAfter: null, IsTransient: true);
+        var options = new ModelRetryOptions();
+
+        Assert.Equal(1, options.MaxTries);
+        Assert.False(ModelRetryPolicy.Decide(failure, 1, options).Decision.ShouldRetry);
     }
 
     [Fact]
@@ -100,20 +110,48 @@ public sealed class ModelCallRetryUnitTests
     }
 
     [Fact]
-    public async Task Non_transient_failure_is_not_retried()
+    public async Task Non_transient_failure_is_not_retried_but_uses_the_fallback_model()
     {
         var failure = new HttpRequestException("Bad request", null, System.Net.HttpStatusCode.BadRequest);
-        var caller = new RetryTestModelCaller(failuresBeforeSuccess: int.MaxValue, failureException: failure);
+        var caller = new RetryTestModelCaller(failuresBeforeSuccess: int.MaxValue, failureException: failure, failingModelNames: new HashSet<string>(StringComparer.Ordinal) { "Primary" });
+        var (provider, workflow, _, _) = await CreateProviderAndWorkflow(caller);
+        await using var providerScope = provider;
+
+        var run = await RunWorkflow(provider, workflow);
+
+        Assert.Equal(RunStatus.Success, run.RunStatus);
+        Assert.Equal(["Primary", "Fallback"], caller.ModelNames);
+        var metric = GetMetrics(provider).First();
+        Assert.Equal(1, metric.TryNumber);
+        Assert.Equal(ModelFallbackFailureCategory.InvalidRequest, metric.FailureCategory);
+    }
+
+    [Fact]
+    public async Task Non_transient_failure_on_the_last_model_fails_the_node()
+    {
+        var failure = new HttpRequestException("Bad request", null, System.Net.HttpStatusCode.BadRequest);
+        var caller = new RetryTestModelCaller(failuresBeforeSuccess: int.MaxValue, failureException: failure, failingModelNames: new HashSet<string>(StringComparer.Ordinal) { "Primary", "Fallback" });
         var (provider, workflow, _, _) = await CreateProviderAndWorkflow(caller);
         await using var providerScope = provider;
 
         var run = await RunWorkflow(provider, workflow);
 
         Assert.Equal(RunStatus.Failed, run.RunStatus);
-        Assert.Equal(["Primary"], caller.ModelNames);
-        var metric = Assert.Single(GetMetrics(provider));
-        Assert.Equal(1, metric.TryNumber);
-        Assert.Equal(ModelFallbackFailureCategory.InvalidRequest, metric.FailureCategory);
+        Assert.Equal(["Primary", "Fallback"], caller.ModelNames);
+    }
+
+    [Fact]
+    public async Task Timeout_is_retried_when_tries_remain_and_then_uses_the_fallback_model()
+    {
+        var caller = new RetryTestModelCaller(failuresBeforeSuccess: int.MaxValue, failureException: new TaskCanceledException("The operation was cancelled because it exceeded the configured timeout."));
+        var (provider, workflow, _, _) = await CreateProviderAndWorkflow(caller);
+        await using var providerScope = provider;
+
+        var run = await RunWorkflow(provider, workflow);
+
+        Assert.Equal(RunStatus.Success, run.RunStatus);
+        Assert.Equal(["Primary", "Primary", "Primary", "Fallback"], caller.ModelNames);
+        Assert.All(GetMetrics(provider).Take(3), metric => Assert.Equal(ModelFallbackFailureCategory.Timeout, metric.FailureCategory));
     }
 
     [Fact]

@@ -7,6 +7,7 @@ import { ModelCallToolAgUiOutputMode } from '../enumerations/model-call-tool-ag-
 export interface ModelCallNodeSnapshot extends NodeSnapshot {
   models: ModelCallModelSnapshot[];
   batchOutput?: boolean;
+  timeoutSeconds?: number | null;
   dropToolCalls?: boolean;
   disableStreamUser?: boolean;
   disableStreamTool?: boolean;
@@ -34,6 +35,8 @@ export class ModelCallNodeEntity extends NodeEntity<ModelCallNodeSnapshot> {
   // Primary-model editing signals retained so existing editor bindings stay simple.
   public modelId: WritableSignal<string | null>;
   public batchOutput: WritableSignal<boolean>;
+  // Null means the node uses the engine-wide model call timeout.
+  public timeoutSeconds: WritableSignal<number | null>;
   public dropToolCalls: WritableSignal<boolean>;
   public disableStreamUser: WritableSignal<boolean>;
   public disableStreamTool: WritableSignal<boolean>;
@@ -61,6 +64,7 @@ export class ModelCallNodeEntity extends NodeEntity<ModelCallNodeSnapshot> {
     this.models = signal(initialModels);
     this.modelId = signal(initialModels[0]?.modelId ?? null);
     this.batchOutput = signal(snapshot.batchOutput ?? false);
+    this.timeoutSeconds = signal(snapshot.timeoutSeconds ?? null);
     this.dropToolCalls = signal(snapshot.dropToolCalls ?? false);
     this.disableStreamUser = signal(snapshot.disableStreamUser ?? false);
     this.disableStreamTool = signal(snapshot.disableStreamTool ?? false);
@@ -95,6 +99,7 @@ export class ModelCallNodeEntity extends NodeEntity<ModelCallNodeSnapshot> {
       const currentIsDirty = baseIsDirty();
       const currentModels = this.effectiveModels();
       const currentBatchOutput = this.batchOutput();
+      const currentTimeoutSeconds = this.timeoutSeconds();
       const currentDropToolCalls = this.dropToolCalls();
       const currentDisableStreamUser = this.disableStreamUser();
       const currentDisableStreamTool = this.disableStreamTool();
@@ -118,6 +123,7 @@ export class ModelCallNodeEntity extends NodeEntity<ModelCallNodeSnapshot> {
           snapshot.models ?? [],
         ) ||
         currentBatchOutput !== (snapshot.batchOutput ?? false) ||
+        currentTimeoutSeconds !== (snapshot.timeoutSeconds ?? null) ||
         currentDropToolCalls !== (snapshot.dropToolCalls ?? false) ||
         currentDisableStreamUser !== (snapshot.disableStreamUser ?? false) ||
         currentDisableStreamTool !== (snapshot.disableStreamTool ?? false) ||
@@ -145,10 +151,13 @@ export class ModelCallNodeEntity extends NodeEntity<ModelCallNodeSnapshot> {
   }
 
   public override toSnapshot(): ModelCallNodeSnapshot {
+    const timeoutSeconds = this.timeoutSeconds();
+
     return {
       ...super.toNodeSnapshot(),
       models: this.effectiveModels(),
       batchOutput: this.batchOutput(),
+      ...(timeoutSeconds !== null ? { timeoutSeconds } : {}),
       dropToolCalls: this.dropToolCalls(),
       disableStreamUser: this.disableStreamUser(),
       disableStreamTool: this.disableStreamTool(),

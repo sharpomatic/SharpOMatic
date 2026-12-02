@@ -224,6 +224,13 @@ export class ModelCallNodeDialogComponent implements OnInit {
     );
   }
 
+  public onTimeoutChange(rawValue: string | null): void {
+    const parsed = Math.trunc(Number(rawValue));
+    this.node.timeoutSeconds.set(
+      rawValue && Number.isFinite(parsed) && parsed >= 1 ? parsed : null,
+    );
+  }
+
   public onFallbackParameterValuesChange(
     index: number,
     values: Record<string, string | null>,

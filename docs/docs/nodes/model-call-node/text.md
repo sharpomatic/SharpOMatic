@@ -7,6 +7,7 @@ If the model supports text input or text output, this tab is available.
 
 On the **Details** tab, **Use Batch Output** appears after the model-specific custom fields, followed by **Drop Tool Calls**.
 **Drop Tool Calls** prevents model tool calls and their results from being carried into **Chat Output Path** as native tool content.
+**Timeout (seconds)** follows them and overrides the engine-wide [timeout](./timeout.md) for the node; leave it blank to use the default.
 The model-call dialog also has an [**AG-UI** tab](./stream.md), positioned after **Chat**, where you can disable assistant text, reasoning, or tool-call stream events for that node.
 
 - **Text Output Path** defaults to **output.text** and is the context path that receives text output from a successful model call.

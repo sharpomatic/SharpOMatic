@@ -19,6 +19,11 @@ public class ModelCallNodeEntity : NodeEntity
         }
     }
     public bool BatchOutput { get; set; }
+
+    /// <summary>Overrides the engine-wide model call timeout setting, in seconds. Null uses the setting.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? TimeoutSeconds { get; set; }
+
     public bool DropToolCalls { get; set; }
     public bool DisableStreamUser { get; set; }
     public bool DisableStreamTool { get; set; }

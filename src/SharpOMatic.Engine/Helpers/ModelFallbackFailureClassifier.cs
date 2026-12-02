@@ -12,8 +12,10 @@ public static class ModelFallbackFailureClassifier
 
         var category = exception switch
         {
-            _ when Find<OperationCanceledException>(exception) is not null => ModelFallbackFailureCategory.Cancellation,
-            _ when Find<TimeoutException>(exception) is not null || Find<TaskCanceledException>(exception) is not null => ModelFallbackFailureCategory.Timeout,
+            // Provider SDKs report an expired timeout as an OperationCanceledException (TaskCanceledException
+            // derives from it), and nothing passes the run's own cancellation into a model call, so any
+            // cancellation that escapes a provider call is a timeout.
+            _ when Find<TimeoutException>(exception) is not null || Find<OperationCanceledException>(exception) is not null => ModelFallbackFailureCategory.Timeout,
             _ when Find<HttpRequestException>(exception) is not null || Find<IOException>(exception) is not null => ModelFallbackFailureCategory.Network,
             _ when Find<ModelResponseErrorException>(exception) is { } modelResponseError => ClassifyModelResponseError(modelResponseError),
             _ when Find<SharpOMaticException>(exception) is not null => ModelFallbackFailureCategory.Configuration,

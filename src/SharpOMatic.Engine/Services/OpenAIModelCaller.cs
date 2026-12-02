@@ -50,7 +50,7 @@ public class OpenAIModelCaller(IEnumerable<IEngineNotification> engineNotificati
 
         // Resolve the instructions and prompts as templates
         (var instructions, var prompt) = await ResolveInstructionsAndPrompt(chat, processContext, threadContext, node);
-        (var agentClient, var modelName) = GetOpenAIResponseClient(model, modelConfig, authenticationModeConfig, connectionFields);
+        (var agentClient, var modelName) = GetOpenAIResponseClient(model, modelConfig, authenticationModeConfig, connectionFields, await ResolveClientSettingsAsync(processContext.RepositoryService, node));
 
         // Use the Microsoft Agent Framework by creating an agent from the responses AI client, then run the agent call
         //
@@ -92,17 +92,21 @@ public class OpenAIModelCaller(IEnumerable<IEngineNotification> engineNotificati
         Model model,
         ModelConfig modelConfig,
         AuthenticationModeConfig authenticationModeConfig,
-        Dictionary<string, string?> connectionFields
+        Dictionary<string, string?> connectionFields,
+        ModelClientSettings? settings = null
     )
     {
+        settings ??= ModelClientSettings.Default;
+
         foreach (var notification in _engineNotifications)
         {
-            var responseClient = notification.OpenAIOverride(model, modelConfig, authenticationModeConfig, connectionFields);
+            var responseClient = notification.OpenAIOverride(model, modelConfig, authenticationModeConfig, connectionFields, settings);
             if (responseClient is not null)
                 return responseClient.Value;
         }
 
         var options = new OpenAIClientOptions();
+        ApplyClientSettings(options, settings);
         if (!connectionFields.TryGetValue("api_key", out var apiKey) || string.IsNullOrWhiteSpace(apiKey))
             throw new SharpOMaticException("Connector api key not specified.");
 
@@ -123,6 +127,13 @@ public class OpenAIModelCaller(IEnumerable<IEngineNotification> engineNotificati
 
         var client = new OpenAIClient(new ApiKeyCredential(apiKey ?? ""), options);
         return (client.GetResponsesClient(), modelName);
+    }
+
+    // One try per call: the engine owns retry and fallback, so the SDK must not retry underneath it.
+    internal static void ApplyClientSettings(ClientPipelineOptions options, ModelClientSettings settings)
+    {
+        options.NetworkTimeout = settings.Timeout;
+        options.RetryPolicy = new ClientRetryPolicy(maxRetries: 0);
     }
 
     protected virtual (AuthenticationModeConfig, Dictionary<string, string?>) GetAuthenticationFields(Connector connector, ConnectorConfig connectorConfig, ProcessContext processContext)

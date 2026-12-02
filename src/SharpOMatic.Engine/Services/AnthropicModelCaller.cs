@@ -55,7 +55,7 @@ public class AnthropicModelCaller(IEnumerable<IEngineNotification> engineNotific
         await AddImageMessages(chat, model, modelConfig, processContext, threadContext, node);
 
         (var instructions, var prompt) = await ResolveInstructionsAndPrompt(chat, processContext, threadContext, node);
-        (var client, var modelName) = GetAnthropicClient(model, modelConfig, authenticationModeConfig, connectionFields);
+        (var client, var modelName) = GetAnthropicClient(model, modelConfig, authenticationModeConfig, connectionFields, await ResolveClientSettingsAsync(processContext.RepositoryService, node));
 
         var agent = ApplyAgentTelemetry(
             client.AsAIAgent(
@@ -86,12 +86,15 @@ public class AnthropicModelCaller(IEnumerable<IEngineNotification> engineNotific
         Model model,
         ModelConfig modelConfig,
         AuthenticationModeConfig authenticationModeConfig,
-        Dictionary<string, string?> connectionFields
+        Dictionary<string, string?> connectionFields,
+        ModelClientSettings? settings = null
     )
     {
+        settings ??= ModelClientSettings.Default;
+
         foreach (var notification in _engineNotifications)
         {
-            var overrideClient = notification.AnthropicOverride(model, modelConfig, authenticationModeConfig, connectionFields);
+            var overrideClient = notification.AnthropicOverride(model, modelConfig, authenticationModeConfig, connectionFields, settings);
             if (overrideClient is not null)
                 return overrideClient.Value;
         }
@@ -102,7 +105,8 @@ public class AnthropicModelCaller(IEnumerable<IEngineNotification> engineNotific
         if (!connectionFields.TryGetValue("api_key", out var apiKey) || string.IsNullOrWhiteSpace(apiKey))
             throw new SharpOMaticException("Connector api key not specified.");
 
-        return (new AnthropicClient { ApiKey = apiKey }, ResolveProviderModelName(model, modelConfig));
+        // One try per call: the engine owns retry and fallback, so the SDK must not retry underneath it.
+        return (new AnthropicClient { ApiKey = apiKey, Timeout = settings.Timeout, MaxRetries = 0 }, ResolveProviderModelName(model, modelConfig));
     }
 
     protected virtual (AuthenticationModeConfig, Dictionary<string, string?>) GetAuthenticationFields(Connector connector, ConnectorConfig connectorConfig, ProcessContext processContext)

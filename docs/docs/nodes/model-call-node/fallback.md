@@ -34,16 +34,17 @@ Differences such as a smaller context window, a different output-token limit, or
 
 ## When fallback is used
 
-A failed model is [retried](./retries.md) before the next configured model is considered. Fallback happens only once the current model's tries are exhausted.
+Each model is tried once by default, so a failed model moves straight to the next configured model. If you raise `MaxTries`, the failed model is [retried](./retries.md) first and fallback happens only once its tries are exhausted.
 
-The default behavior allows fallback for transient availability failures:
+By default **any** failure falls back to the next model, whatever the cause:
 
 - provider rate limiting, including HTTP 429
 - provider HTTP 5xx responses
 - network failures
-- timeouts
+- timeouts, including a call that exceeds its [timeout](./timeout.md)
+- invalid requests, missing credentials, and configuration errors on that model
 
-Configuration errors, invalid requests, missing credentials, cancellation, local context errors, and tool errors do not use fallback by default.
+Only cancellation does not use fallback by default. When the last model fails, its error is the error of the node.
 
 Fallback is deliberately conservative once a response has started. SharpOMatic does not try another model after assistant/reasoning/tool output or a tool invocation begins. This prevents duplicate visible output and repeated external tool side effects.
 
