@@ -127,6 +127,59 @@ public sealed class AnthropicModelCallerUnitTests
     }
 
     [Fact]
+    public void Direct_anthropic_client_applies_the_timeout_and_makes_a_single_try()
+    {
+        var caller = new AnthropicModelCaller();
+
+        var result = caller.GetAnthropicClient(CreateModel(), CreateModelConfig("claude-sonnet-4-6"), CreateAuthMode("api_key"), new() { ["api_key"] = "key" }, new ModelClientSettings(TimeSpan.FromSeconds(42)));
+
+        Assert.Equal(TimeSpan.FromSeconds(42), result.client.Timeout);
+        Assert.Equal(0, result.client.MaxRetries);
+    }
+
+    [Fact]
+    public void Direct_anthropic_client_defaults_to_the_ten_minute_timeout_without_settings()
+    {
+        var caller = new AnthropicModelCaller();
+
+        var result = caller.GetAnthropicClient(CreateModel(), CreateModelConfig("claude-sonnet-4-6"), CreateAuthMode("api_key"), new() { ["api_key"] = "key" });
+
+        Assert.Equal(TimeSpan.FromMinutes(10), result.client.Timeout);
+        Assert.Equal(0, result.client.MaxRetries);
+    }
+
+    [Theory]
+    [InlineData("api_key")]
+    [InlineData("default_azure_credential")]
+    public void Foundry_anthropic_client_applies_the_timeout_and_makes_a_single_try(string authMode)
+    {
+        var caller = new FoundryAnthropicModelCaller();
+        var model = CreateModel(("deployment_name", "claude-deployment"));
+
+        var result = caller.GetAnthropicClient(
+            model,
+            CreateModelConfig("claude-sonnet-4-6"),
+            CreateAuthMode(authMode),
+            new() { ["resource_name"] = "foundry-resource", ["api_key"] = "key" },
+            new ModelClientSettings(TimeSpan.FromSeconds(42))
+        );
+
+        Assert.Equal(TimeSpan.FromSeconds(42), result.client.Timeout);
+        Assert.Equal(0, result.client.MaxRetries);
+    }
+
+    [Fact]
+    public void Anthropic_override_receives_the_settings_through_the_new_overload()
+    {
+        var notification = new SettingsAnthropicOverrideNotification(new AnthropicClient { ApiKey = "override" });
+        var caller = new AnthropicModelCaller([notification]);
+
+        caller.GetAnthropicClient(CreateModel(), CreateModelConfig("claude-sonnet-4-6"), CreateAuthMode("api_key"), [], new ModelClientSettings(TimeSpan.FromSeconds(7)));
+
+        Assert.Equal(TimeSpan.FromSeconds(7), notification.Settings?.Timeout);
+    }
+
+    [Fact]
     public void Reasoning_defaults_to_adaptive_thinking_with_configured_effort()
     {
         var caller = new TestableAnthropicCaller();
@@ -385,6 +438,23 @@ public sealed class AnthropicModelCallerUnitTests
         )
         {
             return (client, modelName);
+        }
+    }
+
+    private sealed class SettingsAnthropicOverrideNotification(AnthropicClient client) : IEngineNotification
+    {
+        public ModelClientSettings? Settings { get; private set; }
+
+        public (AnthropicClient client, string modelName)? AnthropicOverride(
+            Model model,
+            ModelConfig modelConfig,
+            AuthenticationModeConfig authenticationModeConfig,
+            Dictionary<string, string?> connectionFields,
+            ModelClientSettings settings
+        )
+        {
+            Settings = settings;
+            return (client, "settings-model");
         }
     }
 

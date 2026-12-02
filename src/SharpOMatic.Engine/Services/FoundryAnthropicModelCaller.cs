@@ -11,12 +11,15 @@ public class FoundryAnthropicModelCaller(IEnumerable<IEngineNotification> engine
         Model model,
         ModelConfig modelConfig,
         AuthenticationModeConfig authenticationModeConfig,
-        Dictionary<string, string?> connectionFields
+        Dictionary<string, string?> connectionFields,
+        ModelClientSettings? settings = null
     )
     {
+        settings ??= ModelClientSettings.Default;
+
         foreach (var notification in _engineNotifications)
         {
-            var overrideClient = notification.FoundryAnthropicOverride(model, modelConfig, authenticationModeConfig, connectionFields);
+            var overrideClient = notification.FoundryAnthropicOverride(model, modelConfig, authenticationModeConfig, connectionFields, settings);
             if (overrideClient is not null)
                 return overrideClient.Value;
         }
@@ -29,11 +32,19 @@ public class FoundryAnthropicModelCaller(IEnumerable<IEngineNotification> engine
 
         resourceName = ValidateResourceName(resourceName);
 
+        // One try per call: the engine owns retry and fallback, so the SDK must not retry underneath it.
         return authenticationModeConfig.Id switch
         {
-            "api_key" => (new AnthropicFoundryClient(new AnthropicFoundryApiKeyCredentials(ResolveApiKey(connectionFields), resourceName)), deploymentName),
+            "api_key" => (
+                new AnthropicFoundryClient(new AnthropicFoundryApiKeyCredentials(ResolveApiKey(connectionFields), resourceName)) { Timeout = settings.Timeout, MaxRetries = 0 },
+                deploymentName
+            ),
             "default_azure_credential" => (
-                new AnthropicFoundryClient(new AnthropicFoundryIdentityTokenCredentials(new DefaultAzureCredential(), resourceName, ["https://ai.azure.com/.default"])),
+                new AnthropicFoundryClient(new AnthropicFoundryIdentityTokenCredentials(new DefaultAzureCredential(), resourceName, ["https://ai.azure.com/.default"]))
+                {
+                    Timeout = settings.Timeout,
+                    MaxRetries = 0,
+                },
                 deploymentName
             ),
             _ => throw new SharpOMaticException($"Unsupported authentication method of '{authenticationModeConfig.Id}'"),

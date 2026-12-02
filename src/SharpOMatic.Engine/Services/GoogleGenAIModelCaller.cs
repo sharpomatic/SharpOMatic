@@ -72,7 +72,7 @@ public class GoogleGenAIModelCaller(IEnumerable<IEngineNotification> engineNotif
 
         // Resolve the instructions and prompts as templates
         (var instructions, var prompt) = await ResolveInstructionsAndPrompt(chat, processContext, threadContext, node);
-        (var chatClient, var modelName) = GetChatClient(model, modelConfig, authenticationModeConfig, connectionFields);
+        (var chatClient, var modelName) = GetChatClient(model, modelConfig, authenticationModeConfig, connectionFields, await ResolveClientSettingsAsync(processContext.RepositoryService, node));
 
         // Use the Microsoft Agent Framework by creating a chat client based agent
         var agent = ApplyAgentTelemetry(
@@ -185,11 +185,19 @@ public class GoogleGenAIModelCaller(IEnumerable<IEngineNotification> engineNotif
         };
     }
 
-    protected virtual (IChatClient, string) GetChatClient(Model model, ModelConfig modelConfig, AuthenticationModeConfig authenticationModeConfig, Dictionary<string, string?> connectionFields)
+    protected virtual (IChatClient, string) GetChatClient(
+        Model model,
+        ModelConfig modelConfig,
+        AuthenticationModeConfig authenticationModeConfig,
+        Dictionary<string, string?> connectionFields,
+        ModelClientSettings? settings = null
+    )
     {
+        settings ??= ModelClientSettings.Default;
+
         foreach (var notification in _engineNotifications)
         {
-            var chatClient = notification.GoogleGenAIOverride(model, modelConfig, authenticationModeConfig, connectionFields);
+            var chatClient = notification.GoogleGenAIOverride(model, modelConfig, authenticationModeConfig, connectionFields, settings);
             if (chatClient is not null)
                 return (chatClient, ResolveProviderModelName(model, modelConfig));
         }
@@ -209,10 +217,12 @@ public class GoogleGenAIModelCaller(IEnumerable<IEngineNotification> engineNotif
         else
             modelName = modelConfig.DisplayName;
 
-        var httpOptions = new Google.GenAI.Types.HttpOptions { Timeout = 600_000 };
-        var client = new Client(apiKey: apiKey, httpOptions: httpOptions);
+        var client = new Client(apiKey: apiKey, httpOptions: CreateHttpOptions(settings));
         return (client.AsIChatClient(modelName), modelName);
     }
+
+    // No RetryOptions are set, so the SDK makes a single attempt and the engine owns retry and fallback.
+    internal static Google.GenAI.Types.HttpOptions CreateHttpOptions(ModelClientSettings settings) => new() { Timeout = settings.TimeoutMilliseconds };
 
     private static string ResolveProviderModelName(Model model, ModelConfig modelConfig)
     {

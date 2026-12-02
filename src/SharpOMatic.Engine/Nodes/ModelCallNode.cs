@@ -431,7 +431,7 @@ public class ModelCallNode(ThreadContext threadContext, ModelCallNodeEntity node
         if (progressSink.ResponseStarted || progressSink.ToolInvocationStarted)
             return false;
 
-        var defaultDecision = failure.IsTransient;
+        var defaultDecision = failure.Category != ModelFallbackFailureCategory.Cancellation;
         var context = new ModelFallbackDecisionContext(
             ProcessContext.Run.RunId,
             WorkflowContext.Workflow.Id,
@@ -447,7 +447,7 @@ public class ModelCallNode(ThreadContext threadContext, ModelCallNodeEntity node
             progressSink.ResponseStarted,
             progressSink.ToolInvocationStarted,
             defaultDecision,
-            defaultDecision ? $"Transient failure category '{failure.Category}'." : $"Failure category '{failure.Category}' is not transient."
+            defaultDecision ? $"Failure category '{failure.Category}' uses the next model." : "Cancellation does not use the next model."
         );
 
         foreach (var notification in ProcessContext.ServiceScope.ServiceProvider.GetServices<IEngineNotification>())

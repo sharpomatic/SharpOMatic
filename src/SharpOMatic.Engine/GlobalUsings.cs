@@ -34,6 +34,7 @@ global using SharpOMatic.Engine.Nodes;
 global using SharpOMatic.Engine.Repository;
 global using SharpOMatic.Engine.Services;
 global using System.ClientModel;
+global using System.ClientModel.Primitives;
 global using System.Collections;
 global using System.Collections.Concurrent;
 global using System.Collections.Immutable;

@@ -259,6 +259,24 @@
             </div>
           </div>
         </div>
+
+        <div class="mb-3 form-line">
+          <label for="model-call-timeout" class="form-label field-label"
+            >Timeout (seconds)</label
+          >
+          <div class="flex-fill control-column tiny">
+            <input
+              id="model-call-timeout"
+              type="number"
+              class="form-control w-100"
+              min="1"
+              step="1"
+              placeholder="Default"
+              [value]="node.timeoutSeconds() ?? ''"
+              (change)="onTimeoutChange($any($event.target).value)"
+            />
+          </div>
+        </div>
       </div>
     </ng-template>
     <ng-template #streamTab>

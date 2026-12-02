@@ -24,7 +24,7 @@ public class HostedNodeExecutionService(IServiceScopeFactory scopeFactory, INode
         }
     }
 
-    private async Task CheckSettings()
+    internal async Task CheckSettings()
     {
         using var scope = scopeFactory.CreateScope();
         var repository = scope.ServiceProvider.GetRequiredService<IRepositoryService>();
@@ -32,6 +32,7 @@ public class HostedNodeExecutionService(IServiceScopeFactory scopeFactory, INode
         await EnsureSetting(repository, "RunHistoryLimit", "Run History Limit", true, SettingType.Integer, NodeExecutionService.DEFAULT_RUN_HISTORY_LIMIT);
         await EnsureSetting(repository, "ConversationHistoryLimit", "Conversation History Limit", true, SettingType.Integer, NodeExecutionService.DEFAULT_RUN_HISTORY_LIMIT);
         await EnsureSetting(repository, "RunNodeLimit", "Run Node Limit", true, SettingType.Integer, NodeExecutionService.DEFAULT_NODE_RUN_LIMIT);
+        await EnsureSetting(repository, ModelClientSettings.TimeoutSettingName, "Model Timeout (s)", true, SettingType.Integer, ModelClientSettings.DefaultTimeoutSeconds);
     }
 
     private static async Task EnsureSetting(IRepositoryService repository, string name, string displayName, bool userEditable, SettingType settingType, int valueInteger)

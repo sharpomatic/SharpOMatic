@@ -19,6 +19,28 @@ public sealed class ModelCallFallbackUnitTests
     }
 
     [Fact]
+    public void Standard_classifier_treats_a_cancelled_provider_call_as_a_timeout()
+    {
+        // The SDKs report an expired timeout as a cancellation, and the OpenAI SDK wraps the exhausted tries.
+        Exception[] timeouts =
+        [
+            new TaskCanceledException("The operation was cancelled because it exceeded the configured timeout."),
+            new OperationCanceledException("The operation was canceled."),
+            new TimeoutException("Timed out."),
+            new AggregateException("Retry failed after 4 tries.", new TaskCanceledException("The operation was cancelled because it exceeded the configured timeout of 0:01:40.")),
+            new InvalidOperationException("Call failed", new TaskCanceledException("Timed out.")),
+        ];
+
+        foreach (var exception in timeouts)
+        {
+            var failure = ModelFallbackFailureClassifier.Classify(exception);
+
+            Assert.Equal(ModelFallbackFailureCategory.Timeout, failure.Category);
+            Assert.True(failure.IsTransient);
+        }
+    }
+
+    [Fact]
     public async Task Transient_primary_failure_uses_fallback_model_and_its_parameters()
     {
         var caller = new FallbackTestModelCaller();
@@ -266,18 +288,45 @@ public sealed class ModelCallFallbackUnitTests
     }
 
     [Fact]
-    public async Task Model_fallback_override_can_allow_safe_non_transient_failure()
+    public async Task Non_transient_failure_uses_fallback_model_by_default()
     {
         var caller = new FallbackTestModelCaller(useTransientFailure: false);
-        var notification = new FallbackOverrideNotification(true);
-        var (provider, workflow, primary, fallback) = await CreateProviderAndWorkflow(caller, notification);
+        var (provider, workflow, primary, fallback) = await CreateProviderAndWorkflow(caller);
         await using var providerScope = provider;
 
         var run = await RunWorkflow(provider, workflow);
 
         Assert.Equal(RunStatus.Success, run.RunStatus);
         Assert.Equal([primary.ModelId, fallback.ModelId], caller.ModelIds);
-        Assert.False(notification.Contexts[0].DefaultDecision);
+    }
+
+    [Fact]
+    public async Task Model_fallback_override_can_veto_fallback_for_non_transient_failure()
+    {
+        var caller = new FallbackTestModelCaller(useTransientFailure: false);
+        var notification = new FallbackOverrideNotification(false);
+        var (provider, workflow, primary, _) = await CreateProviderAndWorkflow(caller, notification);
+        await using var providerScope = provider;
+
+        var run = await RunWorkflow(provider, workflow);
+
+        Assert.Equal(RunStatus.Failed, run.RunStatus);
+        Assert.Equal([primary.ModelId], caller.ModelIds);
+        Assert.True(notification.Contexts[0].DefaultDecision);
+    }
+
+    [Fact]
+    public async Task Cancellation_failure_does_not_use_fallback_by_default()
+    {
+        var cancellation = new ModelFallbackFailure(ModelFallbackFailureCategory.Cancellation, StatusCode: null, RetryAfter: null, IsTransient: false);
+        var caller = new FallbackTestModelCaller(useTransientFailure: false, providerFailureOverride: cancellation);
+        var (provider, workflow, primary, _) = await CreateProviderAndWorkflow(caller);
+        await using var providerScope = provider;
+
+        var run = await RunWorkflow(provider, workflow);
+
+        Assert.Equal(RunStatus.Failed, run.RunStatus);
+        Assert.Equal([primary.ModelId], caller.ModelIds);
     }
 
     [Fact]

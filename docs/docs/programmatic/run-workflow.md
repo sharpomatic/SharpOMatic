@@ -312,6 +312,29 @@ For direct Anthropic model calls, `AnthropicOverride` provides a lower-level esc
 For Azure AI Foundry hosted Anthropic model calls, `FoundryAnthropicOverride` provides a lower-level escape hatch: the first registered notification that returns a non-null `(AnthropicClient client, string modelName)` supplies the Anthropic Foundry client and deployment/model name for that call.
 Return `null` from any lower-level override to use SharpOMatic's default client creation path.
 
+Each of these client overrides has a second overload that also receives a `ModelClientSettings` argument carrying the [timeout](../nodes/model-call-node/timeout.md) resolved for the call. The engine calls that overload, and by default it forwards to the overload shown above, so existing notifications keep working. When your override returns its own client, override the settings overload instead and apply `settings.Timeout` to the client, and turn off the SDK's own retries because SharpOMatic owns [retry and fallback](../nodes/model-call-node/retries.md):
+
+```csharp
+public (ResponsesClient client, string modelName)? AzureOpenAIOverride(
+    Model model,
+    ModelConfig modelConfig,
+    AuthenticationModeConfig authenticationModeConfig,
+    Dictionary<string, string?> connectionFields,
+    ModelClientSettings settings)
+{
+    var options = new AzureOpenAIClientOptions
+    {
+        NetworkTimeout = settings.Timeout,
+        RetryPolicy = new ClientRetryPolicy(maxRetries: 0),
+    };
+
+    // Build the client with these options.
+    return null;
+}
+```
+
+The engine-wide default timeout is the **Model Timeout (s)** setting on the **Settings** page, and a node can override it. Provider callers that the engine builds itself, such as direct OpenAI, Anthropic and Google, apply the timeout for you.
+
 ### Model fallback override
 
 `ModelFallbackOverride` can override SharpOMatic's built-in decision after a safe failed model attempt and before the next configured model is called:

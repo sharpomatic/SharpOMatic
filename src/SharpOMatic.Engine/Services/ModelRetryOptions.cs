@@ -2,7 +2,7 @@ namespace SharpOMatic.Engine.Services;
 
 public class ModelRetryOptions
 {
-    public int MaxTries { get; set; } = 3;
+    public int MaxTries { get; set; } = 1;
     public TimeSpan BaseDelay { get; set; } = TimeSpan.FromSeconds(1);
     public double BackoffFactor { get; set; } = 2;
     public TimeSpan MaxDelay { get; set; } = TimeSpan.FromSeconds(30);

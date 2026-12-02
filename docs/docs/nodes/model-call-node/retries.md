@@ -5,18 +5,20 @@ sidebar_position: 2
 
 Before a **ModelCall** gives up on a model and moves to the next [fallback model](./fallback.md), it can call the same model again. Providers regularly reject a request for reasons that clear within seconds — rate limiting, capacity shedding, a dropped connection — and re-sending the request is usually faster and cheaper than switching to a different model.
 
-By default a model is tried up to **3 times**: the original attempt plus 2 retries.
+By default a model is tried **once**: retries are off, so a failure moves straight to the next [fallback model](./fallback.md). Raise `MaxTries` to call the same model again before falling back.
+
+SharpOMatic is the only retry layer. It turns off the built-in retries of the provider SDKs, so `MaxTries` is exactly the number of provider calls made to a model. Each call is also limited by the [timeout](./timeout.md).
 
 ## Retry and fallback together
 
-Retries are exhausted on the current model before the next model is considered:
+Retries are exhausted on the current model before the next model is considered. With `MaxTries` set to 3:
 
 ```text
 Model 1: try 1 -> try 2 -> try 3     all failed
 Model 2: try 1                       succeeded
 ```
 
-Both mechanisms use the same failure classification, so anything that qualifies for fallback also qualifies for a retry. A failure that is not transient stops the node immediately without either.
+A retry only happens for the transient categories listed below. Fallback is broader: by default every failure except cancellation moves on to the next model.
 
 ## When a retry happens
 
@@ -25,9 +27,9 @@ A retry is used for the transient failure categories:
 - provider rate limiting, including HTTP 429
 - provider HTTP 5xx responses
 - network failures
-- timeouts
+- timeouts, including a call that exceeds its [timeout](./timeout.md)
 
-Configuration errors, invalid requests, missing credentials, cancellation, local context errors, and tool errors are never retried.
+Configuration errors, invalid requests, missing credentials, local context errors, and tool errors are never retried.
 
 Like fallback, retrying is refused once an attempt has produced observable effects. SharpOMatic does not call a model again after assistant/reasoning/tool output or a tool invocation has begun, because the visible output would be duplicated and tool side effects would be repeated. Retries therefore apply to failures that happen before the first response byte, which is where rate limits and capacity errors occur.
 
@@ -35,7 +37,7 @@ Like fallback, retrying is refused once an attempt has produced observable effec
 
 If the provider supplied a retry-after value it is used directly, clamped to the maximum delay. Otherwise the delay grows exponentially with jitter, starting from the base delay.
 
-With the default settings the delays are approximately 1 second before the second try and 2 seconds before the third.
+With `MaxTries` set to 3 and the other settings at their defaults, the delays are approximately 1 second before the second try and 2 seconds before the third.
 
 The delay is not interruptible, so it also delays how quickly a cancelled run stops. Keep `MaxDelay` modest unless long pauses are acceptable.
 
@@ -47,7 +49,7 @@ Retry behavior is configured once when the engine is registered:
 builder.Services.AddSharpOMaticEngine()
     .AddModelRetry(options =>
     {
-        options.MaxTries = 3;
+        options.MaxTries = 1;
         options.BaseDelay = TimeSpan.FromSeconds(1);
         options.BackoffFactor = 2;
         options.MaxDelay = TimeSpan.FromSeconds(30);
@@ -64,7 +66,7 @@ builder.Services.AddSharpOMaticEngine()
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `MaxTries` | 3 | Total tries per model, including the first. Set to 1 to disable retries. |
+| `MaxTries` | 1 | Total tries per model, including the first. 1 means no retries. |
 | `BaseDelay` | 1 second | Delay before the second try. |
 | `BackoffFactor` | 2 | Multiplier applied for each later try. |
 | `MaxDelay` | 30 seconds | Upper bound on any delay, including a provider retry-after value. |

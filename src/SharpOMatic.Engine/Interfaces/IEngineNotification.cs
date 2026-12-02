@@ -17,7 +17,26 @@ public interface IEngineNotification
 
     public void ConnectionOverride(Guid runId, Guid workflowId, string? conversationId, string connectorId, AuthenticationModeConfig authenticationModel, Dictionary<string, string?> parameters) { }
 
+    // Each client override has a second overload that also receives the settings resolved for the call (the
+    // timeout). The engine calls the overload with settings, which by default forwards to the original one, so
+    // existing hosts keep working. A host that builds its own client should override the settings overload and
+    // apply the timeout, and should disable the SDK's own retries because the engine owns retry and fallback.
     public (ResponsesClient client, string modelName)? OpenAIOverride(
+        Model model,
+        ModelConfig modelConfig,
+        AuthenticationModeConfig authenticationModeConfig,
+        Dictionary<string, string?> connectionFields
+    ) => null;
+
+    public (ResponsesClient client, string modelName)? OpenAIOverride(
+        Model model,
+        ModelConfig modelConfig,
+        AuthenticationModeConfig authenticationModeConfig,
+        Dictionary<string, string?> connectionFields,
+        ModelClientSettings settings
+    ) => OpenAIOverride(model, modelConfig, authenticationModeConfig, connectionFields);
+
+    public (ResponsesClient client, string modelName)? AzureOpenAIOverride(
         Model model,
         ModelConfig modelConfig,
         AuthenticationModeConfig authenticationModeConfig,
@@ -28,12 +47,36 @@ public interface IEngineNotification
         Model model,
         ModelConfig modelConfig,
         AuthenticationModeConfig authenticationModeConfig,
-        Dictionary<string, string?> connectionFields
-    ) => null;
+        Dictionary<string, string?> connectionFields,
+        ModelClientSettings settings
+    ) => AzureOpenAIOverride(model, modelConfig, authenticationModeConfig, connectionFields);
 
     public IChatClient? GoogleGenAIOverride(Model model, ModelConfig modelConfig, AuthenticationModeConfig authenticationModeConfig, Dictionary<string, string?> connectionFields) => null;
 
+    public IChatClient? GoogleGenAIOverride(
+        Model model,
+        ModelConfig modelConfig,
+        AuthenticationModeConfig authenticationModeConfig,
+        Dictionary<string, string?> connectionFields,
+        ModelClientSettings settings
+    ) => GoogleGenAIOverride(model, modelConfig, authenticationModeConfig, connectionFields);
+
     public (AnthropicClient client, string modelName)? AnthropicOverride(
+        Model model,
+        ModelConfig modelConfig,
+        AuthenticationModeConfig authenticationModeConfig,
+        Dictionary<string, string?> connectionFields
+    ) => null;
+
+    public (AnthropicClient client, string modelName)? AnthropicOverride(
+        Model model,
+        ModelConfig modelConfig,
+        AuthenticationModeConfig authenticationModeConfig,
+        Dictionary<string, string?> connectionFields,
+        ModelClientSettings settings
+    ) => AnthropicOverride(model, modelConfig, authenticationModeConfig, connectionFields);
+
+    public (AnthropicClient client, string modelName)? FoundryAnthropicOverride(
         Model model,
         ModelConfig modelConfig,
         AuthenticationModeConfig authenticationModeConfig,
@@ -44,6 +87,7 @@ public interface IEngineNotification
         Model model,
         ModelConfig modelConfig,
         AuthenticationModeConfig authenticationModeConfig,
-        Dictionary<string, string?> connectionFields
-    ) => null;
+        Dictionary<string, string?> connectionFields,
+        ModelClientSettings settings
+    ) => FoundryAnthropicOverride(model, modelConfig, authenticationModeConfig, connectionFields);
 }
