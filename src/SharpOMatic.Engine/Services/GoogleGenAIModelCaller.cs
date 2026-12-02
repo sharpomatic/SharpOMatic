@@ -173,7 +173,7 @@ public class GoogleGenAIModelCaller(IEnumerable<IEngineNotification> engineNotif
         return chatOptions;
     }
 
-    private Google.GenAI.Types.ThinkingLevel FindThinkingLevel(string thinkingLevel)
+    internal static Google.GenAI.Types.ThinkingLevel FindThinkingLevel(string thinkingLevel)
     {
         return thinkingLevel.ToLower() switch
         {
@@ -181,6 +181,7 @@ public class GoogleGenAIModelCaller(IEnumerable<IEngineNotification> engineNotif
             "low" => Google.GenAI.Types.ThinkingLevel.Low,
             "medium" => Google.GenAI.Types.ThinkingLevel.Medium,
             "high" => Google.GenAI.Types.ThinkingLevel.High,
+            "xhigh" => Google.GenAI.Types.ThinkingLevel.Xhigh,
             _ => Google.GenAI.Types.ThinkingLevel.ThinkingLevelUnspecified,
         };
     }

@@ -1,28 +1,28 @@
 {
   "Version": 1,
-  "ConfigId": "google_gemini-2.5-pro",
-  "DisplayName": "gemini-2.5-pro",
-  "Description": "Chat model",
-  "ConnectorConfigId": "google",
+  "ConfigId": "azure_openai_gpt-6.2-astra",
+  "DisplayName": "gpt-6.2-astra",
+  "Description": "Reasoning model",
+  "ConnectorConfigId": "azure_openai",
   "IsCustom": false,
   "Information": [
     {
       "Name": "ContextWindow",
       "DisplayName": "Context Window",
       "Type": 4,
-      "Value": 1048576
+      "Value": 1050000
     },
     {
       "Name": "InputPrice",
       "DisplayName": "Input Price per Milion",
       "Type": 6,
-      "Value": 1.25
+      "Value": 8
     },
     {
       "Name": "OutputPrice",
       "DisplayName": "Output Price per Milion",
       "Type": 6,
-      "Value": 10
+      "Value": 40
     }
   ],
   "Capabilities": [
@@ -43,12 +43,8 @@
       "DisplayName": "Supports Max Output Tokens"
     },
     {
-      "Name": "SupportsThinkingBudget",
-      "DisplayName": "Supports Thinking Budget"
-    },
-    {
-      "Name": "SupportsSampling",
-      "DisplayName": "Supports Sampling"
+      "Name": "SupportsReasoningEffort",
+      "DisplayName": "Supports Reasoning Effort"
     },
     {
       "Name": "SupportsStructuredOutput",
@@ -61,6 +57,14 @@
   ],
   "ParameterFields": [
     {
+      "Name": "deployment_name",
+      "Label": "Deployment Name",
+      "Description": "",
+      "CallDefined": false,
+      "Type": 0,
+      "IsRequired": true
+    },
+    {
       "Name": "max_output_tokens",
       "Label": "Max Output Tokens",
       "Description": "",
@@ -68,76 +72,27 @@
       "Type": 5,
       "IsRequired": true,
       "Capability": "SupportsMaxOutputTokens",
-      "DefaultValue": 65536,
+      "DefaultValue": 128000,
       "Min": 0,
-      "Max": 65536,
+      "Max": 128000,
       "Step": 1000
     },
     {
-      "Name": "thinking_enum",
-      "Label": "Thinking",
+      "Name": "reasoning_effort",
+      "Label": "Reasoning Effort",
       "Description": "",
       "CallDefined": true,
       "Type": 3,
       "IsRequired": false,
-      "Capability": "SupportsThinkingBudget",
-      "DefaultValue": "Dynamic thinking",
+      "Capability": "SupportsReasoningEffort",
+      "DefaultValue": "Medium",
       "EnumOptions": [
-        "Dynamic thinking",
-        "Thinking budget"
+        "Low",
+        "Medium",
+        "High",
+        "XHigh",
+        "Max"
       ]
-    },
-    {
-      "Name": "thinking_budget",
-      "Label": "Budget (128 - 32768)",
-      "Description": "",
-      "CallDefined": true,
-      "Type": 5,
-      "IsRequired": false,
-      "Capability": "SupportsThinkingBudget",
-      "DefaultValue": 32768,
-      "Min": 128,
-      "Max": 32768,
-      "Step": 1000
-    },
-    {
-      "Name": "temperature",
-      "Description": "",
-      "Label": "Temperature",
-      "CallDefined": true,
-      "Type": 5,
-      "IsRequired": false,
-      "Capability": "SupportsSampling",
-      "DefaultValue": 1,
-      "Min": 0,
-      "Max": 2,
-      "Step": 0.1
-    },
-    {
-      "Name": "top_p",
-      "Description": "",
-      "Label": "Top P",
-      "CallDefined": true,
-      "IsRequired": false,
-      "Type": 5,
-      "Capability": "SupportsSampling",
-      "DefaultValue": 1,
-      "Min": 0,
-      "Max": 1,
-      "Step": 0.1
-    },
-    {
-      "Name": "top_k",
-      "Description": "",
-      "Label": "Top K",
-      "CallDefined": true,
-      "IsRequired": false,
-      "Type": 4,
-      "Capability": "SupportsSampling",
-      "DefaultValue": 40,
-      "Min": 0,
-      "Max": 1000,
-      "Step": 10
     },
     {
       "Name": "structured_output",
@@ -154,6 +109,16 @@
         "Schema",
         "Configured Type"
       ]
+    },
+    {
+      "Name": "parallel_tool_calls",
+      "Description": "",
+      "Label": "Parallel Tool Calls",
+      "CallDefined": true,
+      "IsRequired": false,
+      "Type": 2,
+      "Capability": "SupportsToolCalling",
+      "DefaultValue": true
     },
     {
       "Name": "tool_choice",

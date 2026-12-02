@@ -1,7 +1,7 @@
 {
   "Version": 1,
-  "ConfigId": "openai_gpt-5-mini",
-  "DisplayName": "gpt-5-mini",
+  "ConfigId": "openai_gpt-6.1-terra",
+  "DisplayName": "gpt-6.1-terra",
   "Description": "Reasoning model",
   "ConnectorConfigId": "openai",
   "IsCustom": false,
@@ -10,19 +10,19 @@
       "Name": "ContextWindow",
       "DisplayName": "Context Window",
       "Type": 4,
-      "Value": 400000
+      "Value": 1050000
     },
     {
       "Name": "InputPrice",
       "DisplayName": "Input Price per Milion",
       "Type": 6,
-      "Value": 0.25
+      "Value": 1
     },
     {
       "Name": "OutputPrice",
       "DisplayName": "Output Price per Milion",
       "Type": 6,
-      "Value": 2
+      "Value": 5
     }
   ],
   "Capabilities": [
@@ -77,12 +77,14 @@
       "Type": 3,
       "IsRequired": false,
       "Capability": "SupportsReasoningEffort",
-      "DefaultValue": "None",
+      "DefaultValue": "Medium",
       "EnumOptions": [
-        "Minimal",
+        "None",
         "Low",
         "Medium",
-        "High"
+        "High",
+        "XHigh",
+        "Max"
       ]
     },
     {
