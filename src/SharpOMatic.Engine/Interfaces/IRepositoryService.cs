@@ -52,6 +52,7 @@ public interface IRepositoryService
     // ------------------------------------------------
     Task<List<Trace>> GetRunTraces(Guid runId);
     Task UpsertTrace(Trace trace);
+    Task PruneRunDiagnostics(DateTime createdBefore);
 
     // ------------------------------------------------
     // Infomration Operations
