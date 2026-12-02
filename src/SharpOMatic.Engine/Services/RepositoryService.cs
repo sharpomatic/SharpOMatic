@@ -743,6 +743,20 @@ public class RepositoryService(IDbContextFactory<SharpOMaticDbContext> dbContext
         await dbContext.SaveChangesAsync();
     }
 
+    public async Task PruneRunDiagnostics(DateTime createdBefore)
+    {
+        using var dbContext = dbContextFactory.CreateDbContext();
+
+        // Informations have no foreign key to Traces or Runs, so each table is pruned on its own timestamp
+        await dbContext.Informations.Where(i => i.Created < createdBefore).ExecuteDeleteAsync();
+        await dbContext.Traces.Where(t => t.Created < createdBefore).ExecuteDeleteAsync();
+
+        // The run row itself is kept, only the large context snapshots are cleared
+        await dbContext
+            .Runs.Where(r => r.Created < createdBefore && (r.InputContext != null || r.OutputContext != null))
+            .ExecuteUpdateAsync(setters => setters.SetProperty(r => r.InputContext, (string?)null).SetProperty(r => r.OutputContext, (string?)null));
+    }
+
     // ------------------------------------------------
     // Infomration Operations
     // ------------------------------------------------

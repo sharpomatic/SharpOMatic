@@ -347,6 +347,23 @@ public sealed class TestRepositoryService : IRepositoryService
         return Task.CompletedTask;
     }
 
+    public Task PruneRunDiagnostics(DateTime createdBefore)
+    {
+        foreach (var run in _runs.Values.Where(r => r.Created < createdBefore))
+        {
+            run.InputContext = null;
+            run.OutputContext = null;
+        }
+
+        foreach (var traceId in _traces.Where(t => t.Value.Created < createdBefore).Select(t => t.Key).ToList())
+            _traces.TryRemove(traceId, out _);
+
+        foreach (var informationId in _informations.Where(i => i.Value.Created < createdBefore).Select(i => i.Key).ToList())
+            _informations.TryRemove(informationId, out _);
+
+        return Task.CompletedTask;
+    }
+
     public Task<List<Information>> GetRunInformations(Guid runId)
     {
         var informations = _informations.Where(i => i.Value.RunId == runId).OrderBy(i => i.Value.Created).Select(i => i.Value).ToList();

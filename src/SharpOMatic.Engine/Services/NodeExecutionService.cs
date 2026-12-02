@@ -4,7 +4,10 @@ public class NodeExecutionService(INodeQueueService queue, IRunNodeFactory runNo
 {
     public const int DEFAULT_RUN_HISTORY_LIMIT = 50;
     public const int DEFAULT_NODE_RUN_LIMIT = 500;
+    public const int DEFAULT_TRACE_RETENTION_DAYS = 14;
+    public const string TRACE_RETENTION_DAYS_SETTING = "TraceRetentionDays";
     private const string DEFAULT_BATCH_OUTPUT_PATH = "output";
+    private readonly SemaphoreSlim _pruneTraceHistoryLock = new(1, 1);
     private readonly SemaphoreSlim _semaphore = new(50);
 
     public async Task RunQueueAsync(CancellationToken cancellationToken = default)
@@ -195,6 +198,7 @@ public class NodeExecutionService(INodeQueueService queue, IRunNodeFactory runNo
         SharpOMaticDiagnostics.CompleteRunActivity(processContext.RunActivity, processContext.Run, runMetric, runReference);
 
         await PruneExecutionHistory(processContext);
+        await PruneTraceHistory(processContext.RepositoryService);
 
         var notifications = processContext.ServiceScope.ServiceProvider.GetServices<IEngineNotification>();
         foreach (var notification in notifications)
@@ -438,6 +442,36 @@ public class NodeExecutionService(INodeQueueService queue, IRunNodeFactory runNo
             slice.Add(items[index]);
 
         return slice;
+    }
+
+    // Traces and informations are debugging aids, so they are removed once older than the retention setting, and the run's
+    // own input and output context snapshots are cleared at the same age. A value of zero or less keeps everything indefinitely.
+    internal async Task PruneTraceHistory(IRepositoryService repository)
+    {
+        // Runs often finish together. One pruner at a time is enough, as a second one would only contend over the same rows.
+        if (!await _pruneTraceHistoryLock.WaitAsync(0))
+            return;
+
+        try
+        {
+            var retentionDaysSetting = await repository.GetSetting(TRACE_RETENTION_DAYS_SETTING);
+            var retentionDays = retentionDaysSetting?.ValueInteger ?? DEFAULT_TRACE_RETENTION_DAYS;
+
+            // Nothing can be older than a retention longer than the supported date range
+            if (retentionDays <= 0 || retentionDays >= (DateTime.Now - DateTime.MinValue).TotalDays)
+                return;
+
+            // Records are stamped with local time, so the cutoff must be local time as well
+            await repository.PruneRunDiagnostics(DateTime.Now.AddDays(-retentionDays));
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Failed to prune trace history: {ex.Message}");
+        }
+        finally
+        {
+            _pruneTraceHistoryLock.Release();
+        }
     }
 
     private async Task PruneExecutionHistory(ProcessContext processContext)
