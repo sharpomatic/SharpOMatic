@@ -1,7 +1,6 @@
 ﻿global using Anthropic;
 global using Anthropic.Foundry;
 global using Azure;
-global using Azure.AI.OpenAI;
 global using Azure.Core;
 global using Azure.Identity;
 global using Azure.Storage.Blobs;
