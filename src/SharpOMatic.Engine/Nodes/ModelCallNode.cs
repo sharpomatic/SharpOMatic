@@ -31,6 +31,10 @@ public class ModelCallNode(ThreadContext threadContext, ModelCallNodeEntity node
             var retryOptions = ResolveRetryOptions();
             var promptStreamed = false;
 
+            // One sink serves every attempt, because an attempt that continues from earlier ones must carry on the
+            // same streamed output, persisted events and completed conversation rather than start them again.
+            var progressSink = new ModelCallNodeProgressSink(ProcessContext, Trace, Informations, Node);
+
             for (var attemptIndex = 0; attemptIndex < attempts.Count; attemptIndex += 1)
             {
                 var attempt = attempts[attemptIndex];
@@ -45,7 +49,7 @@ public class ModelCallNode(ThreadContext threadContext, ModelCallNodeEntity node
 
                     var attemptNode = CreateAttemptNode(attempt, disablePromptStream: promptStreamed);
                     promptStreamed = true;
-                    var progressSink = new ModelCallNodeProgressSink(ProcessContext, Trace, Informations, attemptNode);
+                    progressSink.BeginAttempt();
                     currentStopwatch = System.Diagnostics.Stopwatch.StartNew();
                     ModelCallResult result;
                     try
@@ -66,6 +70,7 @@ public class ModelCallNode(ThreadContext threadContext, ModelCallNodeEntity node
                         currentStopwatch.Stop();
                         var failure = ClassifyFailure(attempt.Caller, exception);
                         ApplyFailure(metric, exception, failure, currentStopwatch.ElapsedMilliseconds);
+                        ApplyUsage(metric, progressSink.FailedAttemptUsage, attempt.ModelConfig);
                         await AppendFailureMetric(metric);
                         metricWritten = true;
 
@@ -197,13 +202,17 @@ public class ModelCallNode(ThreadContext threadContext, ModelCallNodeEntity node
     private static void ApplyUsage(ModelCallMetric metric, ModelCallResult result, ModelConfig modelConfig)
     {
         metric.ProviderModelName = result.ProviderModelName;
+        ApplyUsage(metric, result.Usage, modelConfig);
+    }
 
-        if (result.Usage is null)
+    private static void ApplyUsage(ModelCallMetric metric, UsageDetails? usage, ModelConfig modelConfig)
+    {
+        if (usage is null)
             return;
 
-        metric.InputTokens = result.Usage.InputTokenCount;
-        metric.OutputTokens = result.Usage.OutputTokenCount;
-        metric.TotalTokens = result.Usage.TotalTokenCount;
+        metric.InputTokens = usage.InputTokenCount;
+        metric.OutputTokens = usage.OutputTokenCount;
+        metric.TotalTokens = usage.TotalTokenCount;
 
         var inputPrice = GetInformationDecimal(modelConfig, "InputPrice");
         var outputPrice = GetInformationDecimal(modelConfig, "OutputPrice");
@@ -357,9 +366,10 @@ public class ModelCallNode(ThreadContext threadContext, ModelCallNodeEntity node
         TimeSpan elapsed
     )
     {
-        // Hard gates: retrying after visible output or a tool call would duplicate side effects, and no
-        // override may push a logical call past its configured try budget.
-        if (progressSink.ResponseStarted || progressSink.ToolInvocationStarted || options.MaxTries <= 1 || tryNumber >= options.MaxTries)
+        // Hard gates: retrying a request that already produced output would duplicate that output, and a call
+        // that has run tools can only continue when its completed conversation was captured, because starting
+        // again would repeat the tools. No override may push a logical call past its configured try budget.
+        if (!progressSink.CanResumeAfterFailure || options.MaxTries <= 1 || tryNumber >= options.MaxTries)
             return new ModelRetryDecision(false, TimeSpan.Zero);
 
         (var defaultDecision, var defaultReason) = ModelRetryPolicy.Decide(failure, tryNumber, options);
@@ -428,7 +438,7 @@ public class ModelCallNode(ThreadContext threadContext, ModelCallNodeEntity node
         int failedAttemptIndex
     )
     {
-        if (progressSink.ResponseStarted || progressSink.ToolInvocationStarted)
+        if (!progressSink.CanResumeAfterFailure)
             return false;
 
         var defaultDecision = failure.Category != ModelFallbackFailureCategory.Cancellation;
@@ -674,12 +684,48 @@ public class ModelCallNode(ThreadContext threadContext, ModelCallNodeEntity node
         private bool _hasToolCallUpdates;
         private bool _hasToolCallResultUpdates;
 
+        private readonly List<ChatMessage> _resumeMessages = [];
+        private bool _toolsRan;
+        private bool _checkpointRecorded;
+
         public bool ResponseStarted { get; private set; }
         public bool ToolInvocationStarted { get; private set; }
+
+        /// <summary>
+        /// True once the request now in flight has produced output. A tool result ends a request, so the next
+        /// request starts without output.
+        /// </summary>
+        public bool RequestHasOutput { get; private set; }
+
+        public UsageDetails? FailedAttemptUsage { get; private set; }
+
+        public IReadOnlyList<ChatMessage> ResumeMessages => _resumeMessages;
+
+        /// <summary>
+        /// A failed request that produced nothing can be made again, by the same model or the next one, without
+        /// duplicating anything. Once tools have run, that also needs the conversation completed so far, because
+        /// starting from the original input would run the tools again.
+        /// </summary>
+        public bool CanResumeAfterFailure => !RequestHasOutput && (!_toolsRan || _checkpointRecorded);
+
+        public void BeginAttempt()
+        {
+            RequestHasOutput = false;
+            _checkpointRecorded = false;
+            FailedAttemptUsage = null;
+        }
+
+        public void RecordResumeCheckpoint(IReadOnlyList<ChatMessage> completedMessages, UsageDetails? usage)
+        {
+            _resumeMessages.AddRange(completedMessages);
+            FailedAttemptUsage = usage;
+            _checkpointRecorded = true;
+        }
 
         public async Task OnTextStartAsync(string messageId)
         {
             ResponseStarted = true;
+            RequestHasOutput = true;
             if (string.IsNullOrWhiteSpace(messageId))
                 throw new SharpOMaticException("MessageId must be a non-empty string.");
 
@@ -746,12 +792,18 @@ public class ModelCallNode(ThreadContext threadContext, ModelCallNodeEntity node
         public Task OnReasoningAsync(string reasoningId, string text)
         {
             ResponseStarted = true;
+
+            // Encrypted reasoning arrives with no text and shows the user nothing, so it is not output.
+            if (!string.IsNullOrWhiteSpace(text))
+                RequestHasOutput = true;
+
             return OnReasoningCoreAsync(reasoningId, text, isStreamingUpdate: true);
         }
 
         public Task OnToolCallAsync(string toolCallId, string? toolName, string? argsSnapshot = null, string? parentMessageId = null, string? data = null)
         {
             ResponseStarted = true;
+            RequestHasOutput = true;
             _hasToolCallUpdates = true;
             return OnToolCallCoreAsync(toolCallId, toolName, argsSnapshot, parentMessageId, data);
         }
@@ -759,6 +811,7 @@ public class ModelCallNode(ThreadContext threadContext, ModelCallNodeEntity node
         public async Task OnToolCallResultAsync(string messageId, string toolCallId, string content)
         {
             ResponseStarted = true;
+            RequestHasOutput = false;
             _hasToolCallResultUpdates = true;
 
             await CloseAllOpenTextAsync();
@@ -783,6 +836,7 @@ public class ModelCallNode(ThreadContext threadContext, ModelCallNodeEntity node
         {
             ResponseStarted = true;
             ToolInvocationStarted = true;
+            _toolsRan = true;
             return Task.CompletedTask;
         }
 

@@ -362,7 +362,7 @@ Return values mean:
 
 Registered notifications are checked in registration order and the first non-null result wins. If all return null, SharpOMatic uses its built-in recommendation. The context includes the failed and next model/connector identities, normalized failure category and status, original exception, attempt position, and built-in recommendation. Connector secrets are not included.
 
-The override is called only while fallback remains safe. It cannot force another attempt after cancellation, provider response output, or tool invocation has started.
+The override is called only while fallback remains safe. It cannot force another attempt after cancellation, for a request that has already produced output, or for a call that has run tools whose completed conversation could not be carried. When the context's `ToolInvocationStarted` is true and fallback is still offered, the next model continues the conversation from where the failed one stopped, as described in [Fallback](../nodes/model-call-node/fallback.md#continuing-after-tool-calls).
 
 Provider callers can classify SDK-specific errors before SharpOMatic applies its standard HTTP/network translation. `BaseModelCaller` exposes a virtual method, while `IModelCaller` supplies a compatible default implementation:
 
@@ -414,7 +414,7 @@ public override ModelRetryDecision? ModelRetryOverride(ModelRetryDecisionContext
 }
 ```
 
-No override can retry after cancellation, provider response output, or tool invocation has started, and none can exceed the configured `MaxTries`. See [Retries](../nodes/model-call-node/retries.md) for the default policy and its configuration.
+No override can retry after cancellation, retry a request that has produced output, or retry a call that has run tools whose completed conversation could not be carried, and none can exceed the configured `MaxTries`. See [Retries](../nodes/model-call-node/retries.md) for the default policy and its configuration.
 
 ## `IProgressService`
 

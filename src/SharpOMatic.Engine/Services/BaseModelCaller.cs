@@ -69,6 +69,7 @@ public abstract class BaseModelCaller : IModelCaller
     )
     {
         List<AgentResponseUpdate> updates = [];
+        var resumeMessages = progressSink.ResumeMessages;
         string syntheticMessageId = $"assistant-{Guid.NewGuid():N}";
         string? currentAssistantMessageId = null;
         bool exited = false;
@@ -76,7 +77,7 @@ public abstract class BaseModelCaller : IModelCaller
 
         try
         {
-            await foreach (var update in agent.RunStreamingAsync(chat, options: new ChatClientAgentRunOptions(chatOptions)))
+            await foreach (var update in agent.RunStreamingAsync(chat.Concat(resumeMessages), options: new ChatClientAgentRunOptions(chatOptions)))
             {
                 updates.Add(update);
                 var messageId = ResolveMessageId(update, syntheticMessageId);
@@ -160,6 +161,11 @@ public abstract class BaseModelCaller : IModelCaller
             exited = true;
             directExitException = modelCallExitException;
         }
+        catch (Exception)
+        {
+            RecordResumeCheckpoint(progressSink, updates);
+            throw;
+        }
         finally
         {
             if (currentAssistantMessageId is not null)
@@ -170,6 +176,15 @@ public abstract class BaseModelCaller : IModelCaller
 
         var response = updates.ToAgentResponse();
         exited |= RemoveModelCallExitToolResults(response.Messages);
+
+        // A reply that is an error ends the stream normally, so it is found here rather than thrown by the stream.
+        if (ContainsErrorContent(response))
+            RecordResumeCheckpoint(progressSink, response);
+
+        // The caller sees the whole conversation of this call, including what earlier attempts completed.
+        for (var index = 0; index < resumeMessages.Count; index += 1)
+            response.Messages.Insert(index, resumeMessages[index]);
+
         var resultValue = ResponseToOutputValue(jsonOutput && !exited, response);
         return new ModelCallResult()
         {
@@ -955,6 +970,34 @@ public abstract class BaseModelCaller : IModelCaller
         }
 
         return sb.ToString();
+    }
+
+    private static bool ContainsErrorContent(AgentResponse response)
+    {
+        return response.Messages.Any(message => message.Contents.Any(content => content is ErrorContent));
+    }
+
+    private static void RecordResumeCheckpoint(IModelCallProgressSink progressSink, List<AgentResponseUpdate> updates)
+    {
+        try
+        {
+            RecordResumeCheckpoint(progressSink, updates.ToAgentResponse());
+        }
+        catch
+        {
+        }
+    }
+
+    // A checkpoint that cannot be built only costs the ability to continue, so it must never hide the failure.
+    private static void RecordResumeCheckpoint(IModelCallProgressSink progressSink, AgentResponse response)
+    {
+        try
+        {
+            progressSink.RecordResumeCheckpoint(ModelCallResumeHelper.BuildResumeMessages(response.Messages), response.Usage);
+        }
+        catch
+        {
+        }
     }
 
     private static void ThrowIfErrorResponse(AgentResponse response)
