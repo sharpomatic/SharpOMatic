@@ -31,7 +31,7 @@ A retry is used for the transient failure categories:
 
 Configuration errors, invalid requests, missing credentials, local context errors, and tool errors are never retried.
 
-Like fallback, retrying is refused once an attempt has produced observable effects. SharpOMatic does not call a model again after assistant/reasoning/tool output or a tool invocation has begun, because the visible output would be duplicated and tool side effects would be repeated. Retries therefore apply to failures that happen before the first response byte, which is where rate limits and capacity errors occur.
+Like fallback, retrying is refused once the request being retried has produced output. SharpOMatic does not call a model again after a request produced assistant, reasoning, or tool-call output, because the visible output would be duplicated. A request that failed before returning anything is retried wherever it falls in a tool loop. The retry continues from the conversation completed so far, as described in [Fallback](./fallback.md#continuing-after-tool-calls), so tools are not run again. Rate limits and capacity errors normally arrive before any output, so they are retried wherever in the loop they occur.
 
 ## Delay between tries
 
@@ -93,7 +93,7 @@ The built-in Google caller uses exactly this rule. Google reports both capacity 
 
 Hosts can override any decision with [`IEngineNotification.ModelRetryOverride`](../../programmatic/run-workflow.md#model-retry-override), which wins over both the provider caller and the built-in policy.
 
-No override can retry after response output or a tool invocation has started, and none can push a model past `MaxTries`.
+No override can retry a request that has produced output, or a call that has run tools whose completed conversation could not be carried, and none can push a model past `MaxTries`.
 
 ## Metrics
 

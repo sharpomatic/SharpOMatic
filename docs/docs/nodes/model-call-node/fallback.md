@@ -46,7 +46,21 @@ By default **any** failure falls back to the next model, whatever the cause:
 
 Only cancellation does not use fallback by default. When the last model fails, its error is the error of the node.
 
-Fallback is deliberately conservative once a response has started. SharpOMatic does not try another model after assistant/reasoning/tool output or a tool invocation begins. This prevents duplicate visible output and repeated external tool side effects.
+Fallback is deliberately conservative about output. SharpOMatic does not try another model for a request that has already produced assistant, reasoning, or tool-call output, because the visible output would be duplicated. A request that produced nothing can be made again. Before any tool has run, the next model starts from the original input. After tool rounds have completed, the next model continues the conversation from where it stopped, as described below.
+
+## Continuing after tool calls
+
+A model call with tools is a loop of requests. When a request in that loop fails before returning anything, which is typically a rate limit or capacity error, earlier rounds have already run their tools. Starting again would run those tools again, so SharpOMatic does not. The next model, or the same model when [retries](./retries.md) are enabled, is given the conversation completed so far and carries on from there:
+
+- The carried conversation is the original input plus every complete tool call and its result.
+- Reasoning is removed from it. Reasoning is private to the model that produced it and is often encrypted for one provider, so removing it lets the conversation move to another model, provider, or region.
+- Only whole tool rounds are carried. A tool call without its result is dropped, along with anything after it.
+- Tools are not run again, the user prompt is not streamed again, and everything already streamed or recorded stays as it is.
+- Each failed attempt writes its own metric row, including the tokens used by the requests it completed. The model that finishes the call reports only its own usage.
+
+This applies to calls that stream, which is the default. A node that uses batch output, or that suppresses all AG-UI output, makes a single non-streaming request whose completed rounds cannot be recovered. If such a call has run tools it is not continued, and it fails with its original error. A tool that throws is first reported to the model as an error result, which is the default behavior of the function-invoking chat client. If the tool keeps failing, the call fails and is not continued on another model, because the request that asked for the tool had produced output.
+
+A provider can still reject a conversation written by another model, for example one that expects its own tool-call signatures or thinking blocks. Test each fallback model with a call that uses tools before relying on it.
 
 Hosts can customize the safe fallback decision with [`IEngineNotification.ModelFallbackOverride`](../../programmatic/run-workflow.md#model-fallback-override). Hard safety restrictions cannot be overridden.
 
