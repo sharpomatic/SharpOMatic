@@ -621,6 +621,8 @@ namespace SharpOMatic.Engine.SqlServer.Migrations
 
                     b.HasKey("InformationId");
 
+                    b.HasIndex("Created");
+
                     b.HasIndex("TraceId", "Created");
 
                     b.ToTable("Informations", "SharpOMatic");
@@ -875,6 +877,8 @@ namespace SharpOMatic.Engine.SqlServer.Migrations
 
                     b.HasIndex("ConversationId");
 
+                    b.HasIndex("Created");
+
                     b.HasIndex("WorkflowId", "Created");
 
                     b.HasIndex("WorkflowId", "RunStatus");
@@ -1036,6 +1040,8 @@ namespace SharpOMatic.Engine.SqlServer.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.HasKey("TraceId");
+
+                    b.HasIndex("Created");
 
                     b.HasIndex("RunId", "Created");
 

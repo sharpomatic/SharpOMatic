@@ -743,18 +743,43 @@ public class RepositoryService(IDbContextFactory<SharpOMaticDbContext> dbContext
         await dbContext.SaveChangesAsync();
     }
 
-    public async Task PruneRunDiagnostics(DateTime createdBefore)
+    public async Task<bool> PruneRunDiagnostics(DateTime createdBefore, int batchSize, TimeSpan timeLimit)
     {
         using var dbContext = dbContextFactory.CreateDbContext();
 
-        // Informations have no foreign key to Traces or Runs, so each table is pruned on its own timestamp
-        await dbContext.Informations.Where(i => i.Created < createdBefore).ExecuteDeleteAsync();
-        await dbContext.Traces.Where(t => t.Created < createdBefore).ExecuteDeleteAsync();
+        // Informations have no foreign key to Traces or Runs, so each table is pruned on its own timestamp.
+        // The run row itself is kept, only the large context snapshots are cleared.
+        List<Func<Task<int>>> pruneBatches =
+        [
+            () => dbContext.Informations.Where(i => i.Created < createdBefore).Take(batchSize).ExecuteDeleteAsync(),
+            () => dbContext.Traces.Where(t => t.Created < createdBefore).Take(batchSize).ExecuteDeleteAsync(),
+            () =>
+                dbContext
+                    .Runs.Where(r => r.Created < createdBefore && (r.InputContext != null || r.OutputContext != null))
+                    .Take(batchSize)
+                    .ExecuteUpdateAsync(setters => setters.SetProperty(r => r.InputContext, (string?)null).SetProperty(r => r.OutputContext, (string?)null)),
+        ];
 
-        // The run row itself is kept, only the large context snapshots are cleared
-        await dbContext
-            .Runs.Where(r => r.Created < createdBefore && (r.InputContext != null || r.OutputContext != null))
-            .ExecuteUpdateAsync(setters => setters.SetProperty(r => r.InputContext, (string?)null).SetProperty(r => r.OutputContext, (string?)null));
+        // Each batch is its own statement and commits on its own, so whatever is removed before the time limit stays removed.
+        // The limit is only checked once something has been removed, so every prune makes progress on a backlog.
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+        var removedAny = false;
+        foreach (var pruneBatch in pruneBatches)
+        {
+            while (true)
+            {
+                if (removedAny && stopwatch.Elapsed >= timeLimit)
+                    return false;
+
+                var affected = await pruneBatch();
+                removedAny |= affected > 0;
+
+                if (affected < batchSize)
+                    break;
+            }
+        }
+
+        return true;
     }
 
     // ------------------------------------------------

@@ -347,7 +347,7 @@ public sealed class TestRepositoryService : IRepositoryService
         return Task.CompletedTask;
     }
 
-    public Task PruneRunDiagnostics(DateTime createdBefore)
+    public Task<bool> PruneRunDiagnostics(DateTime createdBefore, int batchSize, TimeSpan timeLimit)
     {
         foreach (var run in _runs.Values.Where(r => r.Created < createdBefore))
         {
@@ -361,7 +361,7 @@ public sealed class TestRepositoryService : IRepositoryService
         foreach (var informationId in _informations.Where(i => i.Value.Created < createdBefore).Select(i => i.Key).ToList())
             _informations.TryRemove(informationId, out _);
 
-        return Task.CompletedTask;
+        return Task.FromResult(true);
     }
 
     public Task<List<Information>> GetRunInformations(Guid runId)

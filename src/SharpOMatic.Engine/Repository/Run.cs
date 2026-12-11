@@ -2,6 +2,7 @@
 
 [Index(nameof(WorkflowId), nameof(Created))]
 [Index(nameof(WorkflowId), nameof(RunStatus))]
+[Index(nameof(Created))]
 public class Run
 {
     [Key]

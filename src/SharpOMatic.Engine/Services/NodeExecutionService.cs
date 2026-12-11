@@ -7,6 +7,8 @@ public class NodeExecutionService(INodeQueueService queue, IRunNodeFactory runNo
     public const int DEFAULT_TRACE_RETENTION_DAYS = 14;
     public const string TRACE_RETENTION_DAYS_SETTING = "TraceRetentionDays";
     private const string DEFAULT_BATCH_OUTPUT_PATH = "output";
+    private const int TRACE_PRUNE_BATCH_SIZE = 100;
+    private static readonly TimeSpan TRACE_PRUNE_TIME_LIMIT = TimeSpan.FromSeconds(5);
     private readonly SemaphoreSlim _pruneTraceHistoryLock = new(1, 1);
     private readonly SemaphoreSlim _semaphore = new(50);
 
@@ -461,12 +463,13 @@ public class NodeExecutionService(INodeQueueService queue, IRunNodeFactory runNo
             if (retentionDays <= 0 || retentionDays >= (DateTime.Now - DateTime.MinValue).TotalDays)
                 return;
 
-            // Records are stamped with local time, so the cutoff must be local time as well
-            await repository.PruneRunDiagnostics(DateTime.Now.AddDays(-retentionDays));
+            // Records are stamped with local time, so the cutoff must be local time as well.
+            // A backlog too large for one time limit is left for the next run to continue.
+            await repository.PruneRunDiagnostics(DateTime.Now.AddDays(-retentionDays), TRACE_PRUNE_BATCH_SIZE, TRACE_PRUNE_TIME_LIMIT);
         }
-        catch (Exception ex)
+        catch
         {
-            Console.WriteLine($"Failed to prune trace history: {ex.Message}");
+            // A failed prune is retried at the end of the next run, and batches already removed stay removed
         }
         finally
         {

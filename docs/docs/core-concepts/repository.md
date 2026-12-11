@@ -35,6 +35,8 @@ Traces, informations, and the context snapshots stored on each run are debugging
 
 The setting is on the **Settings** page, is created with a default of **14** days, and takes effect at the end of the next run without a restart.
 
+The cleanup removes records in small batches, each committed on its own, and stops after about **5 seconds** so it never holds up the end of a run for long. Anything left over is picked up at the end of the next run, so a large backlog, such as one built up before lowering the setting, drains over several runs rather than all at once.
+
 A value of zero or less turns the cleanup off, so everything is kept indefinitely. Stream events, and the run records themselves, are not affected by this setting; they follow the separate run and conversation history limits. Conversations resume from their own checkpoint rather than from run contexts, so clearing run contexts does not affect a suspended conversation.
 
 Age is measured from the time each record was created, so a long-running or suspended conversation can lose the older traces and run contexts of its earlier turns while it is still active.
