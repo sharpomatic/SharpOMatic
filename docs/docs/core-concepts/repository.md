@@ -41,7 +41,6 @@ A value of zero or less turns the cleanup off, so everything is kept indefinitel
 
 Age is measured from the time each record was created, so a long-running or suspended conversation can lose the older traces and run contexts of its earlier turns while it is still active.
 
-The cleanup is done with a single delete and update per table, so the first cleanup on a database with a long history removes everything older than the setting in one operation. On a very large database, consider clearing that backlog yourself beforehand so each run only has a small amount to remove.
 Workflows, connector instances, model instances, and evaluation configurations expose nullable **Created** and **Modified** timestamps. The repository sets both timestamps to the current UTC time when it creates a record. On later upserts it preserves **Created** and updates **Modified**. The fields remain nullable so databases upgraded from an earlier SharpOMatic version can retain existing records without assigning an inaccurate creation time; an updated legacy record receives **Modified**, while its unknown **Created** value remains null.
 
 Assets have an existing required **Created** timestamp and a nullable **Modified** timestamp. The repository initializes **Modified** from **Created** and refreshes it on later upserts. For legacy assets without a stored **Modified** value, asset summaries and sorting fall back to **Created**.
