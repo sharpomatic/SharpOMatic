@@ -118,7 +118,7 @@ public sealed class TraceRetentionUnitTests
         var (oldTrace, oldInformation) = await AddRecords(repository, DateTime.Now.AddDays(-20), run);
         var (recentTrace, recentInformation) = await AddRecords(repository, DateTime.Now.AddDays(-1), run);
 
-        await repository.PruneRunDiagnostics(DateTime.Now.AddDays(-14));
+        Assert.True(await repository.PruneRunDiagnostics(DateTime.Now.AddDays(-14), 100, TimeSpan.FromMinutes(1)));
 
         var traceIds = (await repository.GetRunTraces(run.RunId)).Select(t => t.TraceId).ToList();
         var informationIds = (await repository.GetRunInformations(run.RunId)).Select(i => i.InformationId).ToList();
@@ -173,7 +173,7 @@ public sealed class TraceRetentionUnitTests
         var oldRun = await AddRun(repository, DateTime.Now.AddDays(-20), workflow.Id);
         var recentRun = await AddRun(repository, DateTime.Now.AddDays(-1), workflow.Id);
 
-        await repository.PruneRunDiagnostics(DateTime.Now.AddDays(-14));
+        Assert.True(await repository.PruneRunDiagnostics(DateTime.Now.AddDays(-14), 100, TimeSpan.FromMinutes(1)));
 
         var pruned = await repository.GetRun(oldRun.RunId);
         Assert.NotNull(pruned);
@@ -181,6 +181,92 @@ public sealed class TraceRetentionUnitTests
         Assert.Null(pruned.OutputContext);
         Assert.Equal("done", pruned.Message);
         Assert.Equal(RunStatus.Success, pruned.RunStatus);
+
+        var kept = await repository.GetRun(recentRun.RunId);
+        Assert.NotNull(kept?.InputContext);
+        Assert.NotNull(kept?.OutputContext);
+    }
+
+    [Fact]
+    public async Task Sqlite_repository_removes_a_backlog_larger_than_one_batch()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        var repository = await CreateSqliteRepository(connection);
+        var workflow = await AddWorkflow(repository);
+        var oldRuns = await AddRuns(repository, DateTime.Now.AddDays(-20), workflow.Id, 5);
+        var recentRun = await AddRun(repository, DateTime.Now.AddDays(-1), workflow.Id);
+        await AddRecordsForRuns(repository, DateTime.Now.AddDays(-20), oldRuns);
+        var (recentTrace, recentInformation) = await AddRecords(repository, DateTime.Now.AddDays(-1), recentRun);
+
+        Assert.True(await repository.PruneRunDiagnostics(DateTime.Now.AddDays(-14), 2, TimeSpan.FromMinutes(1)));
+
+        await AssertOnlyRecentRemain(repository, oldRuns, recentRun, recentTrace, recentInformation);
+    }
+
+    [Fact]
+    public async Task Sqlite_repository_stops_at_the_time_limit_keeps_what_it_removed_and_the_next_prune_continues()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        var repository = await CreateSqliteRepository(connection);
+        var workflow = await AddWorkflow(repository);
+        var oldRuns = await AddRuns(repository, DateTime.Now.AddDays(-20), workflow.Id, 5);
+        var recentRun = await AddRun(repository, DateTime.Now.AddDays(-1), workflow.Id);
+        await AddRecordsForRuns(repository, DateTime.Now.AddDays(-20), oldRuns);
+        var (recentTrace, recentInformation) = await AddRecords(repository, DateTime.Now.AddDays(-1), recentRun);
+
+        // A zero time limit allows exactly one batch that removes something, so each prune removes one batch
+        Assert.False(await repository.PruneRunDiagnostics(DateTime.Now.AddDays(-14), 2, TimeSpan.Zero));
+        Assert.Equal(3, await CountOldInformations(repository, oldRuns));
+
+        var prunes = 1;
+        while (!await repository.PruneRunDiagnostics(DateTime.Now.AddDays(-14), 2, TimeSpan.Zero))
+        {
+            prunes++;
+            Assert.True(prunes < 20, "The backlog did not drain over successive prunes");
+        }
+
+        await AssertOnlyRecentRemain(repository, oldRuns, recentRun, recentTrace, recentInformation);
+    }
+
+    private static async Task<List<Run>> AddRuns(IRepositoryService repository, DateTime created, Guid workflowId, int count)
+    {
+        var runs = new List<Run>();
+        for (var index = 0; index < count; index++)
+            runs.Add(await AddRun(repository, created, workflowId));
+
+        return runs;
+    }
+
+    private static async Task AddRecordsForRuns(IRepositoryService repository, DateTime created, List<Run> runs)
+    {
+        foreach (var run in runs)
+            await AddRecords(repository, created, run);
+    }
+
+    private static async Task<int> CountOldInformations(IRepositoryService repository, List<Run> oldRuns)
+    {
+        var count = 0;
+        foreach (var run in oldRuns)
+            count += (await repository.GetRunInformations(run.RunId)).Count;
+
+        return count;
+    }
+
+    private static async Task AssertOnlyRecentRemain(IRepositoryService repository, List<Run> oldRuns, Run recentRun, Trace recentTrace, Information recentInformation)
+    {
+        foreach (var oldRun in oldRuns)
+        {
+            Assert.Empty(await repository.GetRunTraces(oldRun.RunId));
+            Assert.Empty(await repository.GetRunInformations(oldRun.RunId));
+
+            var pruned = await repository.GetRun(oldRun.RunId);
+            Assert.NotNull(pruned);
+            Assert.Null(pruned.InputContext);
+            Assert.Null(pruned.OutputContext);
+        }
+
+        Assert.Contains(await repository.GetRunTraces(recentRun.RunId), t => t.TraceId == recentTrace.TraceId);
+        Assert.Contains(await repository.GetRunInformations(recentRun.RunId), i => i.InformationId == recentInformation.InformationId);
 
         var kept = await repository.GetRun(recentRun.RunId);
         Assert.NotNull(kept?.InputContext);

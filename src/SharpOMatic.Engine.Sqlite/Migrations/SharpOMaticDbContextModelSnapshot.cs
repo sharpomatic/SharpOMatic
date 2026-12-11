@@ -617,6 +617,8 @@ namespace SharpOMatic.Engine.Sqlite.Migrations
 
                     b.HasKey("InformationId");
 
+                    b.HasIndex("Created");
+
                     b.HasIndex("TraceId", "Created");
 
                     b.ToTable("Informations", "SharpOMatic");
@@ -871,6 +873,8 @@ namespace SharpOMatic.Engine.Sqlite.Migrations
 
                     b.HasIndex("ConversationId");
 
+                    b.HasIndex("Created");
+
                     b.HasIndex("WorkflowId", "Created");
 
                     b.HasIndex("WorkflowId", "RunStatus");
@@ -1032,6 +1036,8 @@ namespace SharpOMatic.Engine.Sqlite.Migrations
                         .HasColumnType("TEXT");
 
                     b.HasKey("TraceId");
+
+                    b.HasIndex("Created");
 
                     b.HasIndex("RunId", "Created");
 

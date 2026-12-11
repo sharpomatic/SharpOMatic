@@ -1,6 +1,7 @@
 ﻿namespace SharpOMatic.Engine.Repository;
 
 [Index(nameof(TraceId), nameof(Created))]
+[Index(nameof(Created))]
 public class Information
 {
     [Key]
