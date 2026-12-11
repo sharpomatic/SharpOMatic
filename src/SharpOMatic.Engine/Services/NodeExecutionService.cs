@@ -7,7 +7,7 @@ public class NodeExecutionService(INodeQueueService queue, IRunNodeFactory runNo
     public const int DEFAULT_TRACE_RETENTION_DAYS = 14;
     public const string TRACE_RETENTION_DAYS_SETTING = "TraceRetentionDays";
     private const string DEFAULT_BATCH_OUTPUT_PATH = "output";
-    private const int TRACE_PRUNE_BATCH_SIZE = 100;
+    private const int TRACE_PRUNE_BATCH_SIZE = 10;
     private static readonly TimeSpan TRACE_PRUNE_TIME_LIMIT = TimeSpan.FromSeconds(5);
     private readonly SemaphoreSlim _pruneTraceHistoryLock = new(1, 1);
     private readonly SemaphoreSlim _semaphore = new(50);
