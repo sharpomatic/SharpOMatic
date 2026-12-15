@@ -231,6 +231,16 @@ export class ModelCallNodeDialogComponent implements OnInit {
     );
   }
 
+  public onMaximumIterationsChange(input: HTMLInputElement): void {
+    const parsed = Math.trunc(Number(input.value));
+    const value =
+      input.value && Number.isFinite(parsed) && parsed >= 1
+        ? parsed
+        : ModelCallNodeEntity.defaultMaximumIterations;
+    this.node.maximumIterations.set(value);
+    input.value = String(value);
+  }
+
   public onFallbackParameterValuesChange(
     index: number,
     values: Record<string, string | null>,

@@ -24,6 +24,15 @@ public class ModelCallNodeEntity : NodeEntity
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? TimeoutSeconds { get; set; }
 
+    /// <summary>The default for <see cref="MaximumIterations"/>, matching the Microsoft.Extensions.AI function-invoking chat client.</summary>
+    public const int DefaultMaximumIterations = 40;
+
+    /// <summary>
+    /// The most rounds of tool calls one call to a model may run. After the last round, one final request is sent with no tools.
+    /// Workflows saved before this property existed use <see cref="DefaultMaximumIterations"/>.
+    /// </summary>
+    public int MaximumIterations { get; set; } = DefaultMaximumIterations;
+
     public bool DropToolCalls { get; set; }
     public bool DisableStreamUser { get; set; }
     public bool DisableStreamTool { get; set; }

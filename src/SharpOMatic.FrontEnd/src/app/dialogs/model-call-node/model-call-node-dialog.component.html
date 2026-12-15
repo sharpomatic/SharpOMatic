@@ -277,6 +277,25 @@
             />
           </div>
         </div>
+
+        <div class="mb-3 form-line">
+          <label
+            for="model-call-maximum-iterations"
+            class="form-label field-label"
+            >Maximum Iterations</label
+          >
+          <div class="flex-fill control-column tiny">
+            <input
+              id="model-call-maximum-iterations"
+              type="number"
+              class="form-control w-100"
+              min="1"
+              step="1"
+              [value]="node.maximumIterations()"
+              (change)="onMaximumIterationsChange($any($event.target))"
+            />
+          </div>
+        </div>
       </div>
     </ng-template>
     <ng-template #streamTab>

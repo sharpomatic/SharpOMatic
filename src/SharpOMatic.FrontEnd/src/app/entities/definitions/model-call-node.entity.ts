@@ -8,6 +8,7 @@ export interface ModelCallNodeSnapshot extends NodeSnapshot {
   models: ModelCallModelSnapshot[];
   batchOutput?: boolean;
   timeoutSeconds?: number | null;
+  maximumIterations?: number;
   dropToolCalls?: boolean;
   disableStreamUser?: boolean;
   disableStreamTool?: boolean;
@@ -31,12 +32,16 @@ export interface ModelCallModelSnapshot {
 }
 
 export class ModelCallNodeEntity extends NodeEntity<ModelCallNodeSnapshot> {
+  // Matches the engine default, which is used when a saved node has no value.
+  public static readonly defaultMaximumIterations = 40;
+
   public models: WritableSignal<ModelCallModelSnapshot[]>;
   // Primary-model editing signals retained so existing editor bindings stay simple.
   public modelId: WritableSignal<string | null>;
   public batchOutput: WritableSignal<boolean>;
   // Null means the node uses the engine-wide model call timeout.
   public timeoutSeconds: WritableSignal<number | null>;
+  public maximumIterations: WritableSignal<number>;
   public dropToolCalls: WritableSignal<boolean>;
   public disableStreamUser: WritableSignal<boolean>;
   public disableStreamTool: WritableSignal<boolean>;
@@ -65,6 +70,10 @@ export class ModelCallNodeEntity extends NodeEntity<ModelCallNodeSnapshot> {
     this.modelId = signal(initialModels[0]?.modelId ?? null);
     this.batchOutput = signal(snapshot.batchOutput ?? false);
     this.timeoutSeconds = signal(snapshot.timeoutSeconds ?? null);
+    this.maximumIterations = signal(
+      snapshot.maximumIterations ??
+        ModelCallNodeEntity.defaultMaximumIterations,
+    );
     this.dropToolCalls = signal(snapshot.dropToolCalls ?? false);
     this.disableStreamUser = signal(snapshot.disableStreamUser ?? false);
     this.disableStreamTool = signal(snapshot.disableStreamTool ?? false);
@@ -100,6 +109,7 @@ export class ModelCallNodeEntity extends NodeEntity<ModelCallNodeSnapshot> {
       const currentModels = this.effectiveModels();
       const currentBatchOutput = this.batchOutput();
       const currentTimeoutSeconds = this.timeoutSeconds();
+      const currentMaximumIterations = this.maximumIterations();
       const currentDropToolCalls = this.dropToolCalls();
       const currentDisableStreamUser = this.disableStreamUser();
       const currentDisableStreamTool = this.disableStreamTool();
@@ -124,6 +134,9 @@ export class ModelCallNodeEntity extends NodeEntity<ModelCallNodeSnapshot> {
         ) ||
         currentBatchOutput !== (snapshot.batchOutput ?? false) ||
         currentTimeoutSeconds !== (snapshot.timeoutSeconds ?? null) ||
+        currentMaximumIterations !==
+          (snapshot.maximumIterations ??
+            ModelCallNodeEntity.defaultMaximumIterations) ||
         currentDropToolCalls !== (snapshot.dropToolCalls ?? false) ||
         currentDisableStreamUser !== (snapshot.disableStreamUser ?? false) ||
         currentDisableStreamTool !== (snapshot.disableStreamTool ?? false) ||
@@ -158,6 +171,7 @@ export class ModelCallNodeEntity extends NodeEntity<ModelCallNodeSnapshot> {
       models: this.effectiveModels(),
       batchOutput: this.batchOutput(),
       ...(timeoutSeconds !== null ? { timeoutSeconds } : {}),
+      maximumIterations: this.maximumIterations(),
       dropToolCalls: this.dropToolCalls(),
       disableStreamUser: this.disableStreamUser(),
       disableStreamTool: this.disableStreamTool(),
@@ -190,6 +204,7 @@ export class ModelCallNodeEntity extends NodeEntity<ModelCallNodeSnapshot> {
       outputs: [ConnectorEntity.defaultSnapshot()],
       models: [],
       batchOutput: false,
+      maximumIterations: ModelCallNodeEntity.defaultMaximumIterations,
       dropToolCalls: false,
       disableStreamUser: false,
       disableStreamTool: false,
