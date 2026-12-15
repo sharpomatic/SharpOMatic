@@ -126,6 +126,19 @@ This allows you to get required data from the service provider.
 This example demonstrates how the workflow context for the model node can be accessed and modified.
 You could also request other interfaces relating to your own backend services.
 
+## Maximum iterations
+
+Each time the model asks for tools, SharpOMatic runs them and sends the results back in a new request, and the model may ask for more tools again.
+**Maximum Iterations** on the **Details** tab limits how many of these rounds one call to a model may make: how many times the model's tool requests are run.
+It defaults to **40**, the default of the Microsoft.Extensions.AI function-invoking chat client, and must be at least 1.
+Workflows saved before this property existed have no value and use 40.
+
+Once the tools of the last allowed round have run, one final request is sent with no tools available, so the model can only reply with text.
+A model that still needs a tool to finish its task cannot complete it in that request, and typically spends its output on reasoning instead.
+Raise the limit for a node whose model works through many tool calls, such as one that delivers its output in batches through a tool.
+
+The limit applies to each model in the node separately: a [fallback model](./fallback.md) that continues the call starts its own count.
+
 ## Exiting a model call from a tool
 
 Tool methods can exit the current model-call cycle without failing the workflow by throwing `ModelCallExitException`.

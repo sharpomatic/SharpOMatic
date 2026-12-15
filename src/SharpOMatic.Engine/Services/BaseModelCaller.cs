@@ -200,9 +200,13 @@ public abstract class BaseModelCaller : IModelCaller
     protected virtual IChatClient CreateFunctionInvokingChatClient(
         IChatClient chatClient,
         IServiceProvider? toolServiceProvider,
-        IModelCallProgressSink? progressSink = null
+        IModelCallProgressSink? progressSink = null,
+        int maximumIterations = ModelCallNodeEntity.DefaultMaximumIterations
     )
     {
+        if (maximumIterations < 1)
+            throw new SharpOMaticException("Model call maximum iterations must be at least 1.");
+
         var telemetryOptions = toolServiceProvider?.GetService<IOptions<SharpOMaticTelemetryOptions>>()?.Value ?? new SharpOMaticTelemetryOptions();
         if (telemetryOptions.Enabled)
         {
@@ -223,6 +227,7 @@ public abstract class BaseModelCaller : IModelCaller
 
         return new FunctionInvokingChatClient(chatClient, loggerFactory: null, functionInvocationServices: toolServiceProvider)
         {
+            MaximumIterationsPerRequest = maximumIterations,
             FunctionInvoker = async (context, cancellationToken) =>
             {
                 try

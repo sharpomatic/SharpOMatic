@@ -61,7 +61,7 @@ public class AnthropicModelCaller(IEnumerable<IEngineNotification> engineNotific
             client.AsAIAgent(
                 // This overload takes no model parameter, so the model travels on the agent's default ChatOptions.
                 BuildAgentOptions(node, instructions, modelName),
-                clientFactory: chatClient => CreateFunctionInvokingChatClient(chatClient, agentServiceProvider, progressSink),
+                clientFactory: chatClient => CreateFunctionInvokingChatClient(chatClient, agentServiceProvider, progressSink, node.MaximumIterations),
                 services: agentServiceProvider
             ),
             agentServiceProvider

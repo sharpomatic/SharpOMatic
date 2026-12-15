@@ -67,7 +67,7 @@ public class OpenAIModelCaller(IEnumerable<IEngineNotification> engineNotificati
                 BuildAgentOptions(node, instructions),
                 modelName,
                 // Original (stateful): clientFactory: chatClient => CreateFunctionInvokingChatClient(chatClient, agentServiceProvider),
-                clientFactory: _ => CreateFunctionInvokingChatClient(agentClient.AsIChatClientWithStoredOutputDisabled(modelName), agentServiceProvider, progressSink),
+                clientFactory: _ => CreateFunctionInvokingChatClient(agentClient.AsIChatClientWithStoredOutputDisabled(modelName), agentServiceProvider, progressSink, node.MaximumIterations),
                 services: agentServiceProvider
             ),
             agentServiceProvider
