@@ -561,6 +561,8 @@ public class ModelCallNode(ThreadContext threadContext, ModelCallNodeEntity node
             ModelId = definition.ModelId,
             ParameterValues = parameterValues,
             BatchOutput = Node.BatchOutput,
+            TimeoutSeconds = Node.TimeoutSeconds,
+            MaximumIterations = Node.MaximumIterations,
             DropToolCalls = Node.DropToolCalls,
             DisableStreamUser = Node.DisableStreamUser || disablePromptStream,
             DisableStreamTool = Node.DisableStreamTool,
