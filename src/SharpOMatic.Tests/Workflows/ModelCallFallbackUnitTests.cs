@@ -239,6 +239,44 @@ public sealed class ModelCallFallbackUnitTests
     }
 
     [Fact]
+    public async Task Every_attempt_keeps_the_node_timeout_and_maximum_iterations()
+    {
+        var caller = new FallbackTestModelCaller();
+        var (provider, workflow, _, _) = await CreateProviderAndWorkflow(caller);
+        await using var providerScope = provider;
+        var repository = provider.GetRequiredService<IRepositoryService>();
+        var node = Assert.IsType<ModelCallNodeEntity>(workflow.Nodes.Single(item => item.Title == "model"));
+        node.TimeoutSeconds = 45;
+        node.MaximumIterations = 120;
+        await repository.UpsertWorkflow(workflow);
+
+        var run = await RunWorkflow(provider, workflow);
+
+        Assert.Equal(RunStatus.Success, run.RunStatus);
+        Assert.Equal(2, caller.Nodes.Count);
+        Assert.All(caller.Nodes, attemptNode => Assert.Equal(45, attemptNode.TimeoutSeconds));
+        Assert.All(caller.Nodes, attemptNode => Assert.Equal(120, attemptNode.MaximumIterations));
+    }
+
+    [Fact]
+    public void Attempt_node_copy_is_reviewed_when_a_node_setting_is_added()
+    {
+        // ModelCallNode.CreateAttemptNode copies the node one property at a time, so a new property is silently
+        // reset to its default unless it is added there. Add it to the copy, then to this list.
+        string[] reviewed =
+        [
+            "BatchOutput", "ChatInputPath", "ChatOutputPath", "DisableStreamAssistantText", "DisableStreamReasoning", "DisableStreamTool",
+            "DisableStreamUser", "DropToolCalls", "Height", "Id", "ImageInputPath", "ImageOutputPath", "Inputs", "Instructions", "Left",
+            "MaximumIterations", "ModelId", "Models", "NodeType", "Outputs", "ParameterValues", "Prompt", "TextOutputPath", "TimeoutSeconds",
+            "Title", "ToolAgUiOutputModes", "ToolContextPaths", "Top", "Version", "Width",
+        ];
+
+        var properties = typeof(ModelCallNodeEntity).GetProperties(BindingFlags.Public | BindingFlags.Instance).Where(property => property.CanWrite).Select(property => property.Name).Order(StringComparer.Ordinal);
+
+        Assert.Equal(reviewed.Order(StringComparer.Ordinal), properties);
+    }
+
+    [Fact]
     public async Task Incompatible_primary_values_do_not_replace_fallback_values()
     {
         var caller = new FallbackTestModelCaller();
@@ -504,6 +542,7 @@ public sealed class ModelCallFallbackUnitTests
         public List<Guid> ModelIds { get; } = [];
         public List<string?> ParameterValues { get; } = [];
         public List<Dictionary<string, string?>> ParameterSnapshots { get; } = [];
+        public List<ModelCallNodeEntity> Nodes { get; } = [];
 
         public ModelFallbackFailure? ModelFallbackFailureOverride(Exception exception) => providerFailureOverride;
 
@@ -519,6 +558,7 @@ public sealed class ModelCallFallbackUnitTests
         )
         {
             ModelIds.Add(model.ModelId);
+            Nodes.Add(node);
             ParameterValues.Add((node.ParameterValues ?? []).GetValueOrDefault("attempt_value"));
             ParameterSnapshots.Add(new Dictionary<string, string?>(node.ParameterValues ?? [], StringComparer.Ordinal));
             if (_failingModelNames.Contains(model.Name))
